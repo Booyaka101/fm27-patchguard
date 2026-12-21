@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FM27PatchGuard.Core.Models;
+using FM27PatchGuard.Core.Services;
 
 namespace FM27PatchGuard.App.ViewModels;
 
@@ -12,32 +13,80 @@ public sealed partial class MainWindowViewModel
     private IReadOnlyList<CatalogModStatus> _rawCatalog = [];
 
     public ObservableCollection<CatalogModRowViewModel> CatalogMods { get; } = [];
+    public IReadOnlyList<string> CatalogCategoryFilters { get; } = ["All", "Starter Stack", "Plugins", "Graphics", "Skins", "Tools"];
 
     [ObservableProperty] private bool _isCatalogLoading;
     [ObservableProperty] private bool _isDownloading;
     [ObservableProperty] private double _downloadPercent;
     [ObservableProperty] private string _downloadStatusText = "";
-    [ObservableProperty] private string _catalogSummary = "Click Check for Updates to fetch latest versions from GitHub and BepInEx CI.";
+    [ObservableProperty] private string _catalogSummary = "Loading curated FM27 catalog...";
+    [ObservableProperty] private string _catalogSearchText = "";
+    [ObservableProperty] private string _selectedCatalogCategory = "All";
+
+    partial void OnCatalogSearchTextChanged(string value) => ApplyCatalogFilter();
+    partial void OnSelectedCatalogCategoryChanged(string value) => ApplyCatalogFilter();
+
+    private void ApplyCatalogFilter()
+    {
+        var q = (CatalogSearchText ?? "").Trim();
+        var cat = SelectedCatalogCategory ?? "All";
+
+        CatalogMods.Clear();
+        foreach (var s in _rawCatalog)
+        {
+            if (cat == "Starter Stack" && !s.Entry.IsStarterStack)
+                continue;
+            if (cat is not "All" and not "Starter Stack"
+                && !s.Entry.Category.Contains(cat, StringComparison.OrdinalIgnoreCase)
+                && !(cat == "Plugins" && s.Entry.Category.Equals("Core Loader", StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            if (q.Length > 0
+                && !s.Entry.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !s.Entry.Author.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !s.Entry.Description.Contains(q, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            CatalogMods.Add(new CatalogModRowViewModel(s));
+        }
+    }
 
     [RelayCommand]
-    private async Task RefreshCatalogAsync()
+    private void SetCatalogCategory(string category)
+    {
+        SelectedCatalogCategory = category;
+    }
+
+    [RelayCommand]
+    private Task RefreshCatalogAsync() => LoadCatalogInternalAsync(forceRefresh: true);
+
+    private async Task LoadCatalogInternalAsync(bool forceRefresh)
     {
         if (_install is null || _installState is null || _bepInExStatus is null || IsCatalogLoading)
             return;
 
         IsCatalogLoading = true;
-        CatalogSummary = "Checking curated FM27 mods for updates...";
+        CatalogSummary = forceRefresh
+            ? "Checking curated FM27 catalog for updates..."
+            : "Loading curated FM27 catalog...";
         try
         {
-            var statuses = await _catalogService.CheckCatalogAsync(_install, _installState, _bepInExStatus, forceRefresh: true);
-            _rawCatalog = statuses;
-            CatalogMods.Clear();
-            foreach (var s in statuses)
-                CatalogMods.Add(new CatalogModRowViewModel(s));
+            var statuses = await _catalogService.CheckCatalogAsync(
+                _install,
+                _installState,
+                _bepInExStatus,
+                forceRefresh: forceRefresh,
+                realNamesStatus: _realNamesStatus,
+                graphicsPacks: _rawPacks,
+                editorDataFiles: _rawEditors,
+                skins: _rawSkins);
 
+            _rawCatalog = statuses;
+            ApplyCatalogFilter();
+
+            int installed = statuses.Count(s => s.State != CatalogInstallState.NotInstalled);
             int updates = statuses.Count(s => s.State == CatalogInstallState.UpdateAvailable);
-            int live = statuses.Count(s => s.Release.IsFromLiveApi);
-            CatalogSummary = $"{statuses.Count} curated mods ({live} live checked, {updates} update(s) available)";
+            CatalogSummary = $"{statuses.Count} mods & packs ({installed} installed, {updates} update(s) available)";
             RefreshRecoveryPlan();
             StatusMessage = CatalogSummary;
         }
@@ -57,6 +106,17 @@ public sealed partial class MainWindowViewModel
     {
         if (row is null || _install is null || IsDownloading)
             return;
+
+        if (row.IsGuided)
+        {
+            var url = row.Entry.DirectUrl ?? row.Entry.HomepageUrl;
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+                StatusMessage = $"Opened {row.Name} download page. Downloads Watcher will detect the archive automatically.";
+            }
+            return;
+        }
 
         IsDownloading = true;
         DownloadPercent = 0;
@@ -110,7 +170,9 @@ public sealed partial class MainWindowViewModel
             await RefreshCatalogAsync();
 
         var targets = _rawCatalog
-            .Where(s => s.Entry.IsStarterStack && s.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable)
+            .Where(s => s.Entry.IsStarterStack
+                        && s.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable
+                        && ModCatalogService.ResolveEffectiveDelivery(s.Entry) == CatalogDeliveryKind.ManagedArchive)
             .ToArray();
 
         if (targets.Length == 0)

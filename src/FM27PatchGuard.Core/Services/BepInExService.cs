@@ -11,6 +11,12 @@ public sealed partial class BepInExService
     [GeneratedRegex(@"Loading \[(.+?)\s+([0-9][^\]]*)\]")]
     private static partial Regex LoadingLineRegex();
 
+    [GeneratedRegex(@"BepInEx\s+(6\.0\.0-be\.\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex LoaderVersionRegex();
+
+    [GeneratedRegex(@"\bv(\d+\.\d+(?:\.\d+)?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SemanticVersionRegex();
+
     public BepInExService(ProcessGuardService processGuard)
     {
         _processGuard = processGuard;
@@ -116,6 +122,7 @@ public sealed partial class BepInExService
             HasDoorstopConfig = hasDoorstop,
             LogOutputPath = logOutputPath,
             HasLogOutput = hasLogOutput,
+            DetectedLoaderVersion = DetectLoaderVersion(bepDir, logOutputPath),
             Plugins = plugins.OrderByDescending(p => p.IsEnabled).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
             Issues = issues
         };
@@ -190,6 +197,9 @@ public sealed partial class BepInExService
         {
             var name = Path.GetFileName(sub);
             var (health, summary, version, pluginLog) = ResolvePluginHealth(name, sub, isEnabled, logInfo);
+            if (string.IsNullOrWhiteSpace(version))
+                version = DetectFolderPluginVersion(sub, name, pluginLog);
+
             yield return new PluginInfo
             {
                 Name = name,
@@ -364,4 +374,89 @@ public sealed partial class BepInExService
 
     private static string Truncate(string s, int max)
         => s.Length <= max ? s : s[..max] + "...";
+
+    private static string DetectLoaderVersion(string bepDir, string logOutputPath)
+    {
+        if (File.Exists(logOutputPath))
+        {
+            try
+            {
+                using var fs = new FileStream(logOutputPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(fs);
+                for (int i = 0; i < 5; i++)
+                {
+                    var line = reader.ReadLine();
+                    if (line is null) break;
+                    var m = LoaderVersionRegex().Match(line);
+                    if (m.Success)
+                        return m.Groups[1].Value;
+                }
+            }
+            catch { }
+        }
+
+        foreach (var dllName in new[] { "BepInEx.Core.dll", "BepInEx.Unity.IL2CPP.dll" })
+        {
+            var dll = Path.Combine(bepDir, "core", dllName);
+            if (!File.Exists(dll)) continue;
+            try
+            {
+                var info = FileVersionInfo.GetVersionInfo(dll);
+                var prod = info.ProductVersion ?? info.FileVersion ?? "";
+                var m = LoaderVersionRegex().Match(prod);
+                if (m.Success)
+                    return m.Groups[1].Value;
+                if (!string.IsNullOrWhiteSpace(info.FileVersion) && info.FileVersion != "0.0.0.0")
+                    return info.FileVersion;
+            }
+            catch { }
+        }
+
+        return "";
+    }
+
+    private static string DetectFolderPluginVersion(string folderPath, string pluginName, string? sidecarLogPath)
+    {
+        try
+        {
+            var dlls = Directory.EnumerateFiles(folderPath, "*.dll")
+                .Where(f => !Path.GetFileName(f).Contains("hook", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(f => Path.GetFileNameWithoutExtension(f).Equals(pluginName, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            foreach (var dll in dlls)
+            {
+                var info = FileVersionInfo.GetVersionInfo(dll);
+                var raw = !string.IsNullOrWhiteSpace(info.ProductVersion) ? info.ProductVersion : info.FileVersion;
+                if (!string.IsNullOrWhiteSpace(raw) && raw != "1.0.0.0" && raw != "0.0.0.0")
+                {
+                    var plusIdx = raw.IndexOf('+');
+                    return plusIdx > 0 ? raw[..plusIdx] : raw;
+                }
+            }
+
+            foreach (var cfg in Directory.EnumerateFiles(folderPath, "*.cfg"))
+            {
+                foreach (var line in File.ReadLines(cfg).Take(5))
+                {
+                    var m = SemanticVersionRegex().Match(line);
+                    if (m.Success)
+                        return m.Groups[1].Value;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(sidecarLogPath) && File.Exists(sidecarLogPath))
+            {
+                foreach (var line in FileOperations.ReadTailLines(sidecarLogPath, 40).Reverse())
+                {
+                    var m = SemanticVersionRegex().Match(line);
+                    if (m.Success)
+                        return m.Groups[1].Value;
+                }
+            }
+        }
+        catch { }
+
+        return "";
+    }
 }

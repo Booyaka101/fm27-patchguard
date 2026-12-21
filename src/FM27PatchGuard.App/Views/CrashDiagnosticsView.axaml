@@ -25,6 +25,27 @@
       </StackPanel>
     </Border>
 
+    <!-- Guided Crash Bisector -->
+    <Border Classes="card" BorderBrush="{StaticResource AccentGold}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="card-label" Text="GUIDED CRASH BISECTOR (BINARY SEARCH SAFE MODE)"/>
+        <TextBlock Text="{Binding BisectStatusText}" FontSize="13" TextWrapping="Wrap"/>
+        <Border Background="{StaticResource StatusErrorSoft}" CornerRadius="6" Padding="10,7" IsVisible="{Binding HasBisectCulprit}">
+          <TextBlock Text="{Binding BisectCulpritText}" FontWeight="SemiBold" Foreground="{StaticResource StatusError}"/>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !HasActiveBisect}">
+          <Button Classes="secondary" Content="Bisect Plugins" Command="{Binding StartBisectCommand}" CommandParameter="Plugins"/>
+          <Button Classes="secondary" Content="Bisect Editor Data (.fmf)" Command="{Binding StartBisectCommand}" CommandParameter="EditorData"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasActiveBisect}">
+          <Button Classes="primary" Content="Launch FM27" Command="{Binding LaunchFm27Command}"/>
+          <Button Classes="secondary" Content="It Crashed" Command="{Binding RecordBisectOutcomeCommand}" CommandParameter="true"/>
+          <Button Classes="secondary" Content="No Crash" Command="{Binding RecordBisectOutcomeCommand}" CommandParameter="false"/>
+          <Button Classes="secondary" Content="Abort &amp; Restore All" Command="{Binding AbortBisectCommand}"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
     <!-- Suspects List -->
     <Border Classes="card" IsVisible="{Binding HasCrashSuspects}">
       <StackPanel Spacing="10">

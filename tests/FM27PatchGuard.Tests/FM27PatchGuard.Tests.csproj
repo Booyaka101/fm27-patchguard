@@ -7,7 +7,7 @@
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>FM27PatchGuard.Tests</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <Authors>Christo Bosch</Authors>
   </PropertyGroup>
 
@@ -22,5 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FM27PatchGuard.Core\FM27PatchGuard.Core.csproj" />
+    <ProjectReference Include="..\..\src\FM27PatchGuard.App\FM27PatchGuard.App.csproj" />
   </ItemGroup>
 </Project>

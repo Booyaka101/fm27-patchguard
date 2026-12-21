@@ -1,5 +1,7 @@
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using FM27PatchGuard.Core.Models;
 
@@ -7,10 +9,24 @@ namespace FM27PatchGuard.Core.Services;
 
 public sealed partial class ModCatalogService
 {
-    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(15);
+    public const string DefaultRemoteCatalogUrl = "https://raw.githubusercontent.com/Booyaka101/fm27-patchguard/main/catalog/catalog.json";
+    private const string EmbeddedCatalogResourceName = "FM27PatchGuard.Core.catalog.json";
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
+
+    private static readonly JsonSerializerOptions CatalogJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private static IReadOnlyList<CatalogModEntry>? _embeddedCatalog;
 
     private readonly HttpClient _http;
-    private readonly Dictionary<string, (CatalogReleaseInfo Release, DateTimeOffset CachedUtc)> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string _cacheDir;
+    private readonly string _remoteCatalogUrl;
+    private Dictionary<string, CachedReleaseEntry> _releaseCache = new(StringComparer.OrdinalIgnoreCase);
+    private bool _releaseCacheLoaded;
 
     [GeneratedRegex(@"href=""([^""]*BepInEx-Unity\.IL2CPP-(win-x64|osx-arm64)-[^""]+\.zip)""", RegexOptions.IgnoreCase)]
     private static partial Regex BepInExAssetLinkRegex();
@@ -18,142 +34,42 @@ public sealed partial class ModCatalogService
     [GeneratedRegex(@"6\.0\.0-be\.(\d+)")]
     private static partial Regex BepInExVersionRegex();
 
-    public static IReadOnlyList<CatalogModEntry> CuratedCatalog { get; } =
-    [
-        new CatalogModEntry
-        {
-            Id = "bepinex-6-il2cpp",
-            Name = "BepInEx 6 (Unity IL2CPP)",
-            Author = "BepInEx Team",
-            Category = "Core Loader",
-            Description = "Required IL2CPP plugin loader for FM27 gameplay, UI, and trophy plugins.",
-            SourceKind = CatalogSourceKind.BepInExBleedingEdge,
-            DeliveryKind = CatalogDeliveryKind.ManagedArchive,
-            IsStarterStack = true,
-            DirectUrl = "https://builds.bepinex.dev/projects/bepinex_be",
-            HomepageUrl = "https://builds.bepinex.dev/projects/bepinex_be",
-            FallbackVersion = "6.0.0-be.794",
-            FallbackDownloadUrl = "https://builds.bepinex.dev/projects/bepinex_be/794/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.794%2B7349356.zip"
-        },
-        new CatalogModEntry
-        {
-            Id = "fm27-engine-tuner",
-            Name = "FM27 Engine Tuner",
-            Author = "aa66609",
-            Category = "Match Engine",
-            Description = "Live match engine tuning plugin with improved balance and responsiveness.",
-            SourceKind = CatalogSourceKind.GitHubRelease,
-            DeliveryKind = CatalogDeliveryKind.ManagedArchive,
-            IsStarterStack = true,
-            GitHubOwner = "aa66609",
-            GitHubRepo = "fm27-engine-tuner",
-            WindowsAssetPattern = "win64.zip",
-            MacAssetPattern = "macos-arm64.zip",
-            HomepageUrl = "https://github.com/aa66609/fm27-engine-tuner",
-            PluginMatchName = "FM27EngineTuner"
-        },
-        new CatalogModEntry
-        {
-            Id = "fm27-foot-ca-free",
-            Name = "FM27 Foot-Free CA",
-            Author = "aa66609",
-            Category = "Gameplay",
-            Description = "Reduces or removes the two-footed CA tax with live hot-reload modes (mild/full/observe).",
-            SourceKind = CatalogSourceKind.GitHubRelease,
-            DeliveryKind = CatalogDeliveryKind.ManagedArchive,
-            IsStarterStack = true,
-            GitHubOwner = "aa66609",
-            GitHubRepo = "fm27-foot-ca-free",
-            WindowsAssetPattern = "all-in-one-win64.zip",
-            MacAssetPattern = "macos-arm64.zip",
-            HomepageUrl = "https://github.com/aa66609/fm27-foot-ca-free",
-            PluginMatchName = "FM27FootCaFree"
-        },
-        new CatalogModEntry
-        {
-            Id = "fm27-tigrotto-trophies",
-            Name = "FM Tigrotto 3D Trophies",
-            Author = "FM Tigrotto",
-            Category = "Graphics / 3D",
-            Description = "Adds authentic 3D trophies to FM27 celebrations and trophy cabinets.",
-            SourceKind = CatalogSourceKind.DirectUrl,
-            DeliveryKind = CatalogDeliveryKind.ManagedArchive,
-            IsStarterStack = true,
-            DirectUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/trophies",
-            HomepageUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/trophies",
-            FallbackVersion = "1.1.1",
-            FallbackDownloadUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/trophies",
-            PluginMatchName = "FMTigrottoTrophies"
-        },
-        new CatalogModEntry
-        {
-            Id = "fm27-photorealistic-faces",
-            Name = "Photorealistic Newgen & Staff Faces",
-            Author = "amnesix-nt",
-            Category = "Faces",
-            Description = "Replaces default 3D-style generated portraits with photorealistic player and staff faces.",
-            SourceKind = CatalogSourceKind.GitHubRelease,
-            DeliveryKind = CatalogDeliveryKind.ManagedArchive,
-            IsStarterStack = true,
-            GitHubOwner = "amnesix-nt",
-            GitHubRepo = "FM27-Photorealistic-Faces",
-            WindowsAssetPattern = ".zip",
-            MacAssetPattern = ".zip",
-            HomepageUrl = "https://github.com/amnesix-nt/FM27-Photorealistic-Faces",
-            CoreFileMatchRelativePath = BuildFingerprintService.PortraitsBundleRelativePath
-        },
-        new CatalogModEntry
-        {
-            Id = "heffem-skin",
-            Name = "Heffem Skin",
-            Author = "christophersemard",
-            Category = "UI Skin",
-            Description = "Clean high-contrast custom skin built for FM27.",
-            SourceKind = CatalogSourceKind.GitHubRelease,
-            DeliveryKind = CatalogDeliveryKind.ExternalInstaller,
-            MacDeliveryManagedOverride = true,
-            IsStarterStack = false,
-            GitHubOwner = "christophersemard",
-            GitHubRepo = "heffem-mods",
-            WindowsAssetPattern = ".exe",
-            MacAssetPattern = ".zip",
-            HomepageUrl = "https://github.com/christophersemard/heffem-mods"
-        },
-        new CatalogModEntry
-        {
-            Id = "fm27-tigrotto-stadiums",
-            Name = "FM Tigrotto 3D Stadiums App",
-            Author = "FM Tigrotto",
-            Category = "Companion App",
-            Description = "Standalone companion installer for custom 3D stadium packs.",
-            SourceKind = CatalogSourceKind.DirectUrl,
-            DeliveryKind = CatalogDeliveryKind.ExternalInstaller,
-            IsStarterStack = false,
-            DirectUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/stadiums",
-            HomepageUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/stadiums",
-            FallbackVersion = "latest",
-            FallbackDownloadUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/stadiums"
-        },
-        new CatalogModEntry
-        {
-            Id = "fm27-tigrotto-kits-hub",
-            Name = "FM Tigrotto Kits Hub",
-            Author = "FM Tigrotto",
-            Category = "Companion App",
-            Description = "Standalone manager for installing and updating FM27 2D/3D kit packs.",
-            SourceKind = CatalogSourceKind.DirectUrl,
-            DeliveryKind = CatalogDeliveryKind.ExternalInstaller,
-            IsStarterStack = false,
-            DirectUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/hub",
-            HomepageUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/hub",
-            FallbackVersion = "latest",
-            FallbackDownloadUrl = "https://fm-kits-forms.fmkits-hub.workers.dev/d/hub"
-        }
-    ];
+    public static IReadOnlyList<CatalogModEntry> CuratedCatalog => _embeddedCatalog ??= LoadEmbeddedCatalog();
 
-    public ModCatalogService(HttpClient? httpClient = null)
+    public ModCatalogService(HttpClient? httpClient = null, string? cacheDir = null, string? remoteCatalogUrl = null)
     {
         _http = httpClient ?? AppUpdateService.CreateDefaultClient();
+        _cacheDir = cacheDir ?? Path.Combine(FileOperations.GetDefaultAppDataDir(), "cache");
+        _remoteCatalogUrl = remoteCatalogUrl ?? DefaultRemoteCatalogUrl;
+    }
+
+    public async Task<IReadOnlyList<CatalogModEntry>> LoadCatalogEntriesAsync(bool forceRemoteRefresh = false, CancellationToken ct = default)
+    {
+        var cachePath = Path.Combine(_cacheDir, "catalog-cache.json");
+        if (!forceRemoteRefresh && File.Exists(cachePath) && DateTimeOffset.UtcNow - File.GetLastWriteTimeUtc(cachePath) < CacheTtl)
+        {
+            var cached = await TryReadCatalogFileAsync(cachePath, ct).ConfigureAwait(false);
+            if (cached is { Count: > 0 })
+                return cached;
+        }
+
+        try
+        {
+            using var resp = await _http.GetAsync(_remoteCatalogUrl, ct).ConfigureAwait(false);
+            if (resp.IsSuccessStatusCode)
+            {
+                var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                var remote = JsonSerializer.Deserialize<List<CatalogModEntry>>(json, CatalogJsonOptions);
+                if (remote is { Count: > 0 })
+                {
+                    FileOperations.WriteTextAtomic(cachePath, json);
+                    return remote;
+                }
+            }
+        }
+        catch { }
+
+        return CuratedCatalog;
     }
 
     public async Task<IReadOnlyList<CatalogModStatus>> CheckCatalogAsync(
@@ -161,15 +77,24 @@ public sealed partial class ModCatalogService
         PatchGuardInstallState state,
         BepInExStatus bepStatus,
         bool forceRefresh = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        RealNamesStatus? realNamesStatus = null,
+        IReadOnlyList<GraphicsPackInfo>? graphicsPacks = null,
+        IReadOnlyList<EditorDataFileInfo>? editorDataFiles = null,
+        IReadOnlyList<SkinInfo>? skins = null)
     {
-        var results = new List<CatalogModStatus>(CuratedCatalog.Count);
-        foreach (var entry in CuratedCatalog)
+        EnsureReleaseCacheLoaded();
+        var entries = await LoadCatalogEntriesAsync(forceRefresh, ct).ConfigureAwait(false);
+        var results = new List<CatalogModStatus>(entries.Count);
+
+        foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
             var release = await ResolveReleaseAsync(entry, forceRefresh, ct).ConfigureAwait(false);
-            results.Add(EvaluateStatus(entry, release, install, state, bepStatus));
+            results.Add(EvaluateStatus(entry, release, install, state, bepStatus, realNamesStatus, graphicsPacks, editorDataFiles, skins));
         }
+
+        await PersistReleaseCacheAsync(ct).ConfigureAwait(false);
         return results;
     }
 
@@ -256,7 +181,7 @@ public sealed partial class ModCatalogService
             throw;
         }
 
-        if (ResolveEffectiveDelivery(status.Entry) == CatalogDeliveryKind.ExternalInstaller)
+        if (ResolveEffectiveDelivery(status.Entry) != CatalogDeliveryKind.ManagedArchive)
         {
             progress?.Report(new DownloadProgress(100, 100, 100, $"Downloaded {safeFileName}"));
             return (finalPath, null);
@@ -285,7 +210,8 @@ public sealed partial class ModCatalogService
 
     private async Task<CatalogReleaseInfo> ResolveReleaseAsync(CatalogModEntry entry, bool forceRefresh, CancellationToken ct)
     {
-        if (!forceRefresh && _cache.TryGetValue(entry.Id, out var cached) && DateTimeOffset.UtcNow - cached.CachedUtc < CacheTtl)
+        bool hasCached = _releaseCache.TryGetValue(entry.Id, out var cached);
+        if (!forceRefresh && hasCached && DateTimeOffset.UtcNow - cached!.CachedUtc < CacheTtl)
             return cached.Release;
 
         CatalogReleaseInfo? resolved = null;
@@ -299,12 +225,19 @@ public sealed partial class ModCatalogService
                 _ => null
             };
         }
-        catch
+        catch { }
+
+        if (resolved is not null)
         {
-            // Fall back cleanly when offline or rate-limited.
+            _releaseCache[entry.Id] = new CachedReleaseEntry(resolved, DateTimeOffset.UtcNow);
+            return resolved;
         }
 
-        resolved ??= new CatalogReleaseInfo
+        // Preserve any previously verified live release rather than clobbering it on rate limit or offline error.
+        if (hasCached && cached!.Release.IsFromLiveApi)
+            return cached.Release;
+
+        var fallback = new CatalogReleaseInfo
         {
             LatestVersion = entry.FallbackVersion ?? "unknown",
             DownloadUrl = entry.FallbackDownloadUrl ?? entry.DirectUrl ?? "",
@@ -314,8 +247,9 @@ public sealed partial class ModCatalogService
             IsFromLiveApi = false
         };
 
-        _cache[entry.Id] = (resolved, DateTimeOffset.UtcNow);
-        return resolved;
+        if (!hasCached)
+            _releaseCache[entry.Id] = new CachedReleaseEntry(fallback, DateTimeOffset.UtcNow);
+        return fallback;
     }
 
     private async Task<CatalogReleaseInfo?> ResolveGitHubReleaseAsync(CatalogModEntry entry, CancellationToken ct)
@@ -323,71 +257,61 @@ public sealed partial class ModCatalogService
         if (string.IsNullOrWhiteSpace(entry.GitHubOwner) || string.IsNullOrWhiteSpace(entry.GitHubRepo))
             return null;
 
-        var baseUrl = $"https://api.github.com/repos/{entry.GitHubOwner}/{entry.GitHubRepo}";
-        using var latestResp = await _http.GetAsync($"{baseUrl}/releases/latest", ct).ConfigureAwait(false);
-
-        JsonDocument? doc = null;
-        JsonElement releaseEl;
-        if (latestResp.IsSuccessStatusCode)
-        {
-            doc = JsonDocument.Parse(await latestResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
-            releaseEl = doc.RootElement;
-        }
-        else if (latestResp.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            using var listResp = await _http.GetAsync($"{baseUrl}/releases", ct).ConfigureAwait(false);
-            if (!listResp.IsSuccessStatusCode)
-                return null;
-
-            doc = JsonDocument.Parse(await listResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
-            if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
-                return null;
-
-            releaseEl = default;
-            foreach (var item in doc.RootElement.EnumerateArray())
-            {
-                bool draft = item.TryGetProperty("draft", out var d) && d.GetBoolean();
-                if (!draft)
-                {
-                    releaseEl = item;
-                    break;
-                }
-            }
-            if (releaseEl.ValueKind != JsonValueKind.Object)
-                return null;
-        }
-        else
-        {
+        var listUrl = $"https://api.github.com/repos/{entry.GitHubOwner}/{entry.GitHubRepo}/releases?per_page=3";
+        using var resp = await _http.GetAsync(listUrl, ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
             return null;
-        }
 
-        using (doc)
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
+            return null;
+
+        JsonElement? stable = null;
+        JsonElement? firstNonDraft = null;
+        foreach (var item in doc.RootElement.EnumerateArray())
         {
-            var tag = releaseEl.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? "latest" : "latest";
-            var htmlUrl = releaseEl.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() : entry.HomepageUrl;
-            DateTimeOffset? published = releaseEl.TryGetProperty("published_at", out var pubProp) && pubProp.TryGetDateTimeOffset(out var dto)
-                ? dto
-                : null;
-
-            var preferredPattern = OperatingSystem.IsMacOS() ? entry.MacAssetPattern : entry.WindowsAssetPattern;
-            var fallbackPattern = OperatingSystem.IsMacOS() ? ".zip" : "win64.zip";
-
-            var (assetUrl, assetName, assetSize) = PickAsset(releaseEl, preferredPattern, fallbackPattern);
-            if (string.IsNullOrEmpty(assetUrl))
-                return null;
-
-            return new CatalogReleaseInfo
+            if (item.TryGetProperty("draft", out var d) && d.GetBoolean())
+                continue;
+            firstNonDraft ??= item;
+            bool prerelease = item.TryGetProperty("prerelease", out var pr) && pr.GetBoolean();
+            if (!prerelease)
             {
-                LatestVersion = tag,
-                DownloadUrl = assetUrl,
-                FileName = assetName,
-                SizeBytes = assetSize,
-                ReleaseNotesUrl = htmlUrl,
-                ExpectedSha256 = entry.ExpectedSha256,
-                PublishedUtc = published,
-                IsFromLiveApi = true
-            };
+                stable = item;
+                break;
+            }
         }
+
+        if ((stable ?? firstNonDraft) is not { } releaseEl)
+            return null;
+
+        var tag = releaseEl.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? "latest" : "latest";
+        var htmlUrl = releaseEl.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() : entry.HomepageUrl;
+        DateTimeOffset? published = releaseEl.TryGetProperty("published_at", out var pubProp) && pubProp.TryGetDateTimeOffset(out var dto)
+            ? dto
+            : null;
+
+        var preferredPattern = OperatingSystem.IsMacOS() ? entry.MacAssetPattern : entry.WindowsAssetPattern;
+        var fallbackPattern = OperatingSystem.IsMacOS() ? ".zip" : "win64.zip";
+
+        var (assetUrl, assetName, assetSize, checksumsUrl) = PickAsset(releaseEl, preferredPattern, fallbackPattern);
+        if (string.IsNullOrEmpty(assetUrl))
+            return null;
+
+        string? expectedSha = entry.ExpectedSha256;
+        if (string.IsNullOrWhiteSpace(expectedSha) && !string.IsNullOrWhiteSpace(checksumsUrl))
+            expectedSha = await AppUpdateService.FetchChecksumForAssetAsync(_http, checksumsUrl, assetName, ct).ConfigureAwait(false);
+
+        return new CatalogReleaseInfo
+        {
+            LatestVersion = tag,
+            DownloadUrl = assetUrl,
+            FileName = assetName,
+            SizeBytes = assetSize,
+            ReleaseNotesUrl = htmlUrl,
+            ExpectedSha256 = expectedSha,
+            PublishedUtc = published,
+            IsFromLiveApi = true
+        };
     }
 
     private async Task<CatalogReleaseInfo?> ResolveBepInExAsync(CatalogModEntry entry, CancellationToken ct)
@@ -434,13 +358,16 @@ public sealed partial class ModCatalogService
         };
     }
 
-    private static (string Url, string Name, long? Size) PickAsset(JsonElement releaseEl, string? preferred, string fallback)
+    private static (string Url, string Name, long? Size, string? ChecksumsUrl) PickAsset(JsonElement releaseEl, string? preferred, string fallback)
     {
         if (!releaseEl.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-            return ("", "", null);
+            return ("", "", null, null);
 
-        JsonElement? firstZip = null;
+        JsonElement? preferredEl = null;
         JsonElement? fallbackMatch = null;
+        JsonElement? firstZip = null;
+        string? checksumsUrl = null;
+
         foreach (var asset in assets.EnumerateArray())
         {
             var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
@@ -448,25 +375,28 @@ public sealed partial class ModCatalogService
             if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(url))
                 continue;
 
-            if (!string.IsNullOrEmpty(preferred) && name.Contains(preferred, StringComparison.OrdinalIgnoreCase))
+            if (name.StartsWith("SHA256SUMS", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
             {
-                long? sz = asset.TryGetProperty("size", out var s) && s.TryGetInt64(out var l) ? l : null;
-                return (url, name, sz);
+                if (checksumsUrl is null || (OperatingSystem.IsMacOS() == name.Contains("macos", StringComparison.OrdinalIgnoreCase)))
+                    checksumsUrl = url;
+                continue;
             }
 
-            if (fallbackMatch is null && name.Contains(fallback, StringComparison.OrdinalIgnoreCase))
+            if (preferredEl is null && !string.IsNullOrEmpty(preferred) && name.Contains(preferred, StringComparison.OrdinalIgnoreCase))
+                preferredEl = asset;
+            else if (fallbackMatch is null && name.Contains(fallback, StringComparison.OrdinalIgnoreCase))
                 fallbackMatch = asset;
 
             if (firstZip is null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 firstZip = asset;
         }
 
-        var chosen = fallbackMatch ?? firstZip;
+        var chosen = preferredEl ?? fallbackMatch ?? firstZip;
         if (chosen is not { } el)
-            return ("", "", null);
+            return ("", "", null, checksumsUrl);
 
         long? size = el.TryGetProperty("size", out var s2) && s2.TryGetInt64(out var l2) ? l2 : null;
-        return (el.GetProperty("browser_download_url").GetString() ?? "", el.GetProperty("name").GetString() ?? "", size);
+        return (el.GetProperty("browser_download_url").GetString() ?? "", el.GetProperty("name").GetString() ?? "", size, checksumsUrl);
     }
 
     private static CatalogModStatus EvaluateStatus(
@@ -474,10 +404,15 @@ public sealed partial class ModCatalogService
         CatalogReleaseInfo release,
         GameInstallation install,
         PatchGuardInstallState state,
-        BepInExStatus bepStatus)
+        BepInExStatus bepStatus,
+        RealNamesStatus? realNamesStatus,
+        IReadOnlyList<GraphicsPackInfo>? graphicsPacks,
+        IReadOnlyList<EditorDataFileInfo>? editorDataFiles,
+        IReadOnlyList<SkinInfo>? skins)
     {
         string? installedVersion = null;
         bool isInstalled = false;
+        bool isDisabled = false;
 
         var tracked = state.InstalledMods.FirstOrDefault(m =>
             string.Equals(m.CatalogId, entry.Id, StringComparison.OrdinalIgnoreCase));
@@ -490,36 +425,70 @@ public sealed partial class ModCatalogService
         if (entry.Id == "bepinex-6-il2cpp" && bepStatus.Kind == BepInExKind.BepInEx6Il2Cpp)
         {
             isInstalled = true;
+            if (string.IsNullOrWhiteSpace(installedVersion) && !string.IsNullOrWhiteSpace(bepStatus.DetectedLoaderVersion))
+                installedVersion = bepStatus.DetectedLoaderVersion;
         }
-        else if (!string.IsNullOrEmpty(entry.PluginMatchName))
+
+        if (!string.IsNullOrEmpty(entry.PluginMatchName))
         {
             var plugin = bepStatus.Plugins.FirstOrDefault(p =>
                 p.Name.Contains(entry.PluginMatchName, StringComparison.OrdinalIgnoreCase));
             if (plugin is not null)
             {
                 isInstalled = true;
+                isDisabled = !plugin.IsEnabled;
                 if (string.IsNullOrWhiteSpace(installedVersion) && !string.IsNullOrWhiteSpace(plugin.Version))
                     installedVersion = plugin.Version;
             }
         }
-        else if (!string.IsNullOrEmpty(entry.CoreFileMatchRelativePath))
+
+        if (!isInstalled && !string.IsNullOrEmpty(entry.SkinMatchName) && skins is not null)
+        {
+            var skin = skins.FirstOrDefault(s => s.Name.Contains(entry.SkinMatchName, StringComparison.OrdinalIgnoreCase));
+            if (skin is not null)
+            {
+                isInstalled = true;
+                isDisabled = !skin.IsEnabled;
+            }
+        }
+
+        if (!isInstalled && !string.IsNullOrEmpty(entry.CoreFileMatchRelativePath))
         {
             var full = Path.Combine(install.ResolvedPath, entry.CoreFileMatchRelativePath.Replace('/', Path.DirectorySeparatorChar));
             if (File.Exists(full) && new FileInfo(full).Length > 200L * 1024 * 1024)
                 isInstalled = true;
         }
 
+        if (!isInstalled && entry.MatchesRealNamesFix && realNamesStatus?.IsApplied == true)
+            isInstalled = true;
+
+        if (!isInstalled && entry.GraphicsPackMatchKeywords.Count > 0 && graphicsPacks is not null)
+        {
+            if (graphicsPacks.Any(p => entry.GraphicsPackMatchKeywords.Any(k => p.Name.Contains(k, StringComparison.OrdinalIgnoreCase))))
+                isInstalled = true;
+        }
+
+        if (!isInstalled && entry.EditorDataMatchKeywords.Count > 0 && editorDataFiles is not null)
+        {
+            if (editorDataFiles.Any(e => entry.EditorDataMatchKeywords.Any(k => e.FileName.Contains(k, StringComparison.OrdinalIgnoreCase))))
+                isInstalled = true;
+        }
+
         if (!isInstalled)
         {
+            var msg = ResolveEffectiveDelivery(entry) == CatalogDeliveryKind.GuidedExternal
+                ? "Download from official site"
+                : release.IsFromLiveApi ? $"Latest: {release.LatestVersion}" : "Offline (fallback link ready)";
             return new CatalogModStatus
             {
                 Entry = entry,
                 Release = release,
                 State = CatalogInstallState.NotInstalled,
-                StatusMessage = release.IsFromLiveApi ? $"Latest: {release.LatestVersion}" : "Offline (fallback link ready)"
+                StatusMessage = msg
             };
         }
 
+        var disabledSuffix = isDisabled ? " (disabled)" : "";
         var cmp = VersionComparer.Compare(installedVersion, release.LatestVersion);
         if (cmp is < 0)
         {
@@ -529,7 +498,7 @@ public sealed partial class ModCatalogService
                 Release = release,
                 State = CatalogInstallState.UpdateAvailable,
                 InstalledVersion = installedVersion,
-                StatusMessage = $"Update available: {installedVersion} -> {release.LatestVersion}"
+                StatusMessage = $"Update available: {installedVersion} -> {release.LatestVersion}{disabledSuffix}"
             };
         }
 
@@ -541,7 +510,7 @@ public sealed partial class ModCatalogService
                 Release = release,
                 State = CatalogInstallState.UpToDate,
                 InstalledVersion = installedVersion,
-                StatusMessage = $"Up to date ({installedVersion})"
+                StatusMessage = $"Up to date ({installedVersion}){disabledSuffix}"
             };
         }
 
@@ -551,8 +520,55 @@ public sealed partial class ModCatalogService
             Release = release,
             State = CatalogInstallState.InstalledUnknownVersion,
             InstalledVersion = installedVersion,
-            StatusMessage = "Installed (version not tracked yet)"
+            StatusMessage = $"Installed{disabledSuffix}"
         };
+    }
+
+    private void EnsureReleaseCacheLoaded()
+    {
+        if (_releaseCacheLoaded)
+            return;
+        _releaseCacheLoaded = true;
+        var path = Path.Combine(_cacheDir, "release-cache.json");
+        if (!File.Exists(path))
+            return;
+        try
+        {
+            var loaded = JsonSerializer.Deserialize<Dictionary<string, CachedReleaseEntry>>(File.ReadAllText(path), CatalogJsonOptions);
+            if (loaded is not null)
+                _releaseCache = new Dictionary<string, CachedReleaseEntry>(loaded, StringComparer.OrdinalIgnoreCase);
+        }
+        catch { }
+    }
+
+    private async Task PersistReleaseCacheAsync(CancellationToken ct)
+    {
+        try
+        {
+            var path = Path.Combine(_cacheDir, "release-cache.json");
+            await FileOperations.WriteJsonAtomicAsync(path, _releaseCache, ct).ConfigureAwait(false);
+        }
+        catch { }
+    }
+
+    private static IReadOnlyList<CatalogModEntry> LoadEmbeddedCatalog()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedCatalogResourceName)
+            ?? throw new InvalidOperationException($"Missing embedded resource: {EmbeddedCatalogResourceName}");
+        return JsonSerializer.Deserialize<List<CatalogModEntry>>(stream, CatalogJsonOptions) ?? [];
+    }
+
+    private static async Task<IReadOnlyList<CatalogModEntry>?> TryReadCatalogFileAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            var json = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
+            return JsonSerializer.Deserialize<List<CatalogModEntry>>(json, CatalogJsonOptions);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string DeriveFileNameFromUrl(string? url, string fallback)
@@ -576,4 +592,6 @@ public sealed partial class ModCatalogService
         var cleaned = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
         return string.IsNullOrEmpty(cleaned) ? "download.zip" : cleaned;
     }
+
+    private sealed record CachedReleaseEntry(CatalogReleaseInfo Release, DateTimeOffset CachedUtc);
 }

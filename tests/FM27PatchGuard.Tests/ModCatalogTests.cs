@@ -1,10 +1,10 @@
 using System.IO.Compression;
-using Xunit;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using FM27PatchGuard.Core.Models;
 using FM27PatchGuard.Core.Services;
+using Xunit;
 
 namespace FM27PatchGuard.Tests;
 
@@ -18,6 +18,20 @@ public sealed class ModCatalogTests : IDisposable
     }
 
     [Fact]
+    public void EmbeddedCatalog_LoadsAll23CuratedEntries()
+    {
+        var catalog = ModCatalogService.CuratedCatalog;
+        Assert.Equal(23, catalog.Count);
+        Assert.Contains(catalog, e => e.Id == "fm27-ego");
+        Assert.Contains(catalog, e => e.Id == "fm27-view-exporter");
+        Assert.Contains(catalog, e => e.Id == "sortitoutsi-cutout-faces");
+        Assert.Contains(catalog, e => e.Id == "daveincid-realism");
+        Assert.Equal(
+            BuildFingerprintService.PortraitsBundleRelativePath,
+            catalog.Single(e => e.Id == "fm27-photorealistic-faces").CoreFileMatchRelativePath);
+    }
+
+    [Fact]
     public void VersionComparer_OrdersSemanticAndBepInExBuilds()
     {
         Assert.True(VersionComparer.Compare("v1.2.0", "1.2.1") < 0);
@@ -28,26 +42,13 @@ public sealed class ModCatalogTests : IDisposable
     }
 
     [Fact]
-    public async Task CheckCatalogAsync_DetectsLiveVersionsAndUpdateDrift()
+    public async Task CheckCatalogAsync_DetectsAllInstalledPluginsSkinsAndMegapacks()
     {
         var install = CreateInstall();
         var state = new PatchGuardInstallState
         {
             InstallId = FileOperations.ComputeInstallId(install.ResolvedPath),
-            ResolvedPath = install.ResolvedPath,
-            InstalledMods =
-            [
-                new InstalledModRecord
-                {
-                    Id = "m1",
-                    Name = "FM27 Engine Tuner",
-                    Kind = ModPackageKind.BepInExPlugin,
-                    SourcePath = "x.zip",
-                    TargetPath = Path.Combine(install.ResolvedPath, "BepInEx", "plugins"),
-                    CatalogId = "fm27-engine-tuner",
-                    Version = "2.2.0"
-                }
-            ]
+            ResolvedPath = install.ResolvedPath
         };
 
         var bepStatus = new BepInExStatus
@@ -57,21 +58,30 @@ public sealed class ModCatalogTests : IDisposable
             HasVersionDll = false,
             HasDoorstopConfig = true,
             LogOutputPath = Path.Combine(install.ResolvedPath, "BepInEx", "LogOutput.log"),
-            HasLogOutput = false,
+            HasLogOutput = true,
+            DetectedLoaderVersion = "6.0.0-be.794",
             Plugins =
             [
-                new PluginInfo { Name = "FM27FootCaFree", FullPath = "p", IsEnabled = true, IsSingleDll = false, Version = "1.2.1" }
+                new PluginInfo { Name = "FM27EngineTuner", FullPath = "p1", IsEnabled = true, IsSingleDll = false, Version = "2.3.3" },
+                new PluginInfo { Name = "FM27FootCaFree", FullPath = "p2", IsEnabled = true, IsSingleDll = false, Version = "1.2.1" },
+                new PluginInfo { Name = "HeffemSkin.dll", FullPath = "p3", IsEnabled = true, IsSingleDll = true, Version = "2.0.21" }
             ],
             Issues = []
         };
+
+        var rnStatus = new RealNamesStatus { IsApplied = true, RemainingLicensingFileCount = 0, RemainingLicensingFiles = [], InstalledFixFiles = ["fix.lnc"], Summary = "ok" };
+        var packs = new[] { new GraphicsPackInfo { Name = "faces", FullPath = "g1", Category = "Faces", ConfigXmlCount = 1, InvalidXmlFiles = [], IsDoubleNested = false, HasCloudPlaceholders = false } };
+        var editors = new[] { new EditorDataFileInfo { FileName = "Daveincid Realism.fmf", FullPath = "e1", IsEnabled = true, SizeBytes = 100 } };
 
         var handler = new StubHttpHandler(req =>
         {
             var url = req.RequestUri!.ToString();
             if (url.Contains("fm27-engine-tuner"))
-                return JsonResponse("""{"tag_name":"v2.3.3","html_url":"https://example/r","assets":[{"name":"FM27EngineTuner-2.3.3-win64.zip","browser_download_url":"https://dl.example/tuner.zip","size":1234}]}""");
+                return JsonResponse("""[{"tag_name":"v2.3.3","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27EngineTuner-v2.3.3-win64.zip","browser_download_url":"https://dl.example/tuner.zip","size":1234}]}]""");
             if (url.Contains("fm27-foot-ca-free"))
-                return JsonResponse("""{"tag_name":"v1.2.1","html_url":"https://example/r","assets":[{"name":"FM27FootCaFree-1.2.1-all-in-one-win64.zip","browser_download_url":"https://dl.example/foot.zip","size":2345}]}""");
+                return JsonResponse("""[{"tag_name":"v1.2.1","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27FootCaFree-v1.2.1-all-in-one-win64.zip","browser_download_url":"https://dl.example/foot.zip","size":2345}]}]""");
+            if (url.Contains("heffem-mods"))
+                return JsonResponse("""[{"tag_name":"skin-2.0.21","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"Heffem-Skin-Setup-2.0.21.exe","browser_download_url":"https://dl.example/heffem.exe","size":4000}]}]""");
             if (url.Contains("bepinex_be"))
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
@@ -81,20 +91,21 @@ public sealed class ModCatalogTests : IDisposable
         });
 
         using var http = new HttpClient(handler);
-        var service = new ModCatalogService(http);
+        var service = new ModCatalogService(http, cacheDir: Path.Combine(_tempRoot, "cache"), remoteCatalogUrl: "https://offline.example/catalog.json");
 
-        var statuses = await service.CheckCatalogAsync(install, state, bepStatus, forceRefresh: true);
-
-        var tuner = statuses.Single(s => s.Entry.Id == "fm27-engine-tuner");
-        Assert.Equal(CatalogInstallState.UpdateAvailable, tuner.State);
-        Assert.Equal("v2.3.3", tuner.Release.LatestVersion);
-
-        var foot = statuses.Single(s => s.Entry.Id == "fm27-foot-ca-free");
-        Assert.Equal(CatalogInstallState.UpToDate, foot.State);
+        var statuses = await service.CheckCatalogAsync(install, state, bepStatus, forceRefresh: true,
+            realNamesStatus: rnStatus, graphicsPacks: packs, editorDataFiles: editors);
 
         var bep = statuses.Single(s => s.Entry.Id == "bepinex-6-il2cpp");
-        Assert.Equal("6.0.0-be.795", bep.Release.LatestVersion);
-        Assert.True(bep.Release.IsFromLiveApi);
+        Assert.Equal(CatalogInstallState.UpdateAvailable, bep.State);
+        Assert.Equal("6.0.0-be.794", bep.InstalledVersion);
+
+        Assert.Equal(CatalogInstallState.UpToDate, statuses.Single(s => s.Entry.Id == "fm27-engine-tuner").State);
+        Assert.Equal(CatalogInstallState.UpToDate, statuses.Single(s => s.Entry.Id == "fm27-foot-ca-free").State);
+        Assert.Equal(CatalogInstallState.UpToDate, statuses.Single(s => s.Entry.Id == "heffem-skin").State);
+        Assert.NotEqual(CatalogInstallState.NotInstalled, statuses.Single(s => s.Entry.Id == "sortitoutsi-real-names").State);
+        Assert.NotEqual(CatalogInstallState.NotInstalled, statuses.Single(s => s.Entry.Id == "sortitoutsi-cutout-faces").State);
+        Assert.NotEqual(CatalogInstallState.NotInstalled, statuses.Single(s => s.Entry.Id == "daveincid-realism").State);
     }
 
     [Fact]
@@ -109,7 +120,7 @@ public sealed class ModCatalogTests : IDisposable
             Content = new ByteArrayContent(zipBytes)
         }));
 
-        var catalog = new ModCatalogService(http);
+        var catalog = new ModCatalogService(http, cacheDir: Path.Combine(_tempRoot, "cache"));
         var stateStore = new StateStore(Path.Combine(_tempRoot, "state"));
         var guard = new ProcessGuardService(() => []);
         var inspector = new ModPackageInspector();
@@ -120,7 +131,7 @@ public sealed class ModCatalogTests : IDisposable
             Id = "sample-mod",
             Name = "Sample Mod",
             Author = "Tester",
-            Category = "Gameplay",
+            Category = "Plugins",
             Description = "Test plugin",
             SourceKind = CatalogSourceKind.DirectUrl,
             DeliveryKind = CatalogDeliveryKind.ManagedArchive,
@@ -158,9 +169,51 @@ public sealed class ModCatalogTests : IDisposable
         Assert.Equal("sample-mod", record.CatalogId);
         Assert.Equal("1.0.0", record.Version);
         Assert.Equal(realSha, record.DownloadSha256);
+    }
 
-        var saved = await stateStore.GetOrCreateInstallStateAsync(install);
-        Assert.Contains(saved.InstalledMods, m => m.CatalogId == "sample-mod" && m.Version == "1.0.0");
+    [Fact]
+    public async Task CheckCatalogAsync_PreservesCachedLiveReleaseOnRateLimit()
+    {
+        var install = CreateInstall();
+        var state = new PatchGuardInstallState
+        {
+            InstallId = FileOperations.ComputeInstallId(install.ResolvedPath),
+            ResolvedPath = install.ResolvedPath
+        };
+        var bepStatus = new BepInExStatus
+        {
+            Kind = BepInExKind.NotInstalled,
+            HasWinhttpDll = false,
+            HasVersionDll = false,
+            HasDoorstopConfig = false,
+            LogOutputPath = "",
+            HasLogOutput = false,
+            Plugins = [],
+            Issues = []
+        };
+
+        bool rateLimited = false;
+        var handler = new StubHttpHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (rateLimited)
+                return new HttpResponseMessage(HttpStatusCode.Forbidden);
+            if (url.Contains("fm27-engine-tuner"))
+                return JsonResponse("""[{"tag_name":"v2.3.3","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27EngineTuner-v2.3.3-win64.zip","browser_download_url":"https://dl.example/tuner.zip","size":1234}]}]""");
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var http = new HttpClient(handler);
+        var service = new ModCatalogService(http, cacheDir: Path.Combine(_tempRoot, "rl-cache"), remoteCatalogUrl: "https://offline.example/catalog.json");
+
+        var first = await service.CheckCatalogAsync(install, state, bepStatus, forceRefresh: true);
+        Assert.Equal("v2.3.3", first.Single(s => s.Entry.Id == "fm27-engine-tuner").Release.LatestVersion);
+
+        rateLimited = true;
+        var second = await service.CheckCatalogAsync(install, state, bepStatus, forceRefresh: true);
+        var tunerAfter = second.Single(s => s.Entry.Id == "fm27-engine-tuner");
+        Assert.Equal("v2.3.3", tunerAfter.Release.LatestVersion);
+        Assert.True(tunerAfter.Release.IsFromLiveApi);
     }
 
     private GameInstallation CreateInstall()

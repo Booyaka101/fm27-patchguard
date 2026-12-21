@@ -35,6 +35,7 @@ public sealed record BepInExStatus
     public required bool HasDoorstopConfig { get; init; }
     public required string LogOutputPath { get; init; }
     public required bool HasLogOutput { get; init; }
+    public string DetectedLoaderVersion { get; init; } = "";
     public required IReadOnlyList<PluginInfo> Plugins { get; init; }
     public required IReadOnlyList<DiagnosticIssue> Issues { get; init; }
 

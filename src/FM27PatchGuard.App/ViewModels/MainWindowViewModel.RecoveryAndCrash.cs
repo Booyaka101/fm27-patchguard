@@ -12,6 +12,15 @@ public sealed partial class MainWindowViewModel
     public ObservableCollection<string> RecoveryPlannedSteps { get; } = [];
     public ObservableCollection<CrashSuspectRowViewModel> CrashSuspects { get; } = [];
     public ObservableCollection<string> CrashGeneralFindings { get; } = [];
+    public ObservableCollection<DbDiffRowViewModel> DbUnknownCandidates { get; } = [];
+
+    [ObservableProperty] private string _dbDiffSummary = "Database diff not run yet.";
+    [ObservableProperty] private bool _hasDbUnknownCandidates;
+
+    [ObservableProperty] private bool _hasActiveBisect;
+    [ObservableProperty] private string _bisectStatusText = "Narrow down mystery crashes by testing half your plugins or editor files at a time.";
+    [ObservableProperty] private string _bisectCulpritText = "";
+    [ObservableProperty] private bool _hasBisectCulprit;
 
     [ObservableProperty] private string _recoverySummary = "Scan an installation to analyze post-patch recovery steps.";
     [ObservableProperty] private bool _recoveryNeedsAction;
@@ -150,6 +159,120 @@ public sealed partial class MainWindowViewModel
         catch (Exception ex)
         {
             StatusMessage = $"Could not disable {plugin.Name}: {ex.Message}";
+        }
+    }
+
+    private void RefreshDatabaseDiff(GameInstallation install)
+    {
+        var diff = _dbDiffService.CompareLatestVersions(install);
+        DbDiffSummary = diff.Summary;
+        DbUnknownCandidates.Clear();
+        foreach (var item in diff.UnknownCandidates.Take(20))
+            DbUnknownCandidates.Add(new DbDiffRowViewModel(item));
+        HasDbUnknownCandidates = DbUnknownCandidates.Count > 0;
+    }
+
+    [RelayCommand]
+    private async Task ToggleDbDiffFileAsync(DbDiffRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy) return;
+        try
+        {
+            _dbDiffService.ToggleDbFileDisabled(_install, row.Model.FullPath);
+            StatusMessage = $"{row.RelativePath} toggled.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not toggle database file: {ex.Message}";
+        }
+    }
+
+    private void SyncBisectState(PatchGuardInstallState state)
+    {
+        if (state.ActiveBisect is { } session)
+        {
+            HasActiveBisect = true;
+            BisectStatusText = $"Active bisect ({session.Scope}) Step {session.StepNumber}: {session.SuspectPool.Count} suspects left, {session.CurrentTestBatch.Count} enabled for testing.";
+        }
+        else
+        {
+            HasActiveBisect = false;
+            if (!HasBisectCulprit)
+                BisectStatusText = "Narrow down mystery crashes by testing half your plugins or editor files at a time.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task StartBisectAsync(string scopeName)
+    {
+        if (_install is null || IsBusy || !Enum.TryParse<BisectScope>(scopeName, out var scope)) return;
+        IsBusy = true;
+        HasBisectCulprit = false;
+        try
+        {
+            var res = await _bisectService.StartAsync(_install, scope);
+            BisectStatusText = res.Summary;
+            StatusMessage = res.Summary;
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not start bisect: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RecordBisectOutcomeAsync(string crashedText)
+    {
+        if (_install is null || IsBusy || !bool.TryParse(crashedText, out var crashed)) return;
+        IsBusy = true;
+        try
+        {
+            var res = await _bisectService.RecordOutcomeAsync(_install, crashed);
+            BisectStatusText = res.Summary;
+            if (!string.IsNullOrEmpty(res.IsolatedCulprit))
+            {
+                HasBisectCulprit = true;
+                BisectCulpritText = $"Culprit isolated: {res.IsolatedCulprit}";
+            }
+            StatusMessage = res.Summary;
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Bisect step failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AbortBisectAsync()
+    {
+        if (_install is null || IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            await _bisectService.AbortAsync(_install);
+            HasBisectCulprit = false;
+            BisectCulpritText = "";
+            StatusMessage = "Bisect aborted. Restored all original items.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not abort bisect: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 }

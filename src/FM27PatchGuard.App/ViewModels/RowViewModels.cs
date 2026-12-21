@@ -145,6 +145,11 @@ public sealed class CatalogModRowViewModel
     public string InstalledVersionText => string.IsNullOrWhiteSpace(Status.InstalledVersion) ? "-" : Status.InstalledVersion;
     public bool IsStarterStack => Entry.IsStarterStack;
     public bool IsExternal => ModCatalogService.ResolveEffectiveDelivery(Entry) == CatalogDeliveryKind.ExternalInstaller;
+    public bool IsGuided => ModCatalogService.ResolveEffectiveDelivery(Entry) == CatalogDeliveryKind.GuidedExternal;
+    public bool IsInstalled => Status.State != CatalogInstallState.NotInstalled;
+    public bool HasCompatNote => !string.IsNullOrWhiteSpace(Entry.CompatibilityNote);
+    public string CompatNote => Entry.CompatibilityNote ?? "";
+    public bool IsPrimaryAction => !IsGuided && Status.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable;
 
     public string StateText => Status.State switch
     {
@@ -170,12 +175,15 @@ public sealed class CatalogModRowViewModel
         _ => "#1F2630"
     };
 
-    public string ActionLabel => Status.State switch
-    {
-        CatalogInstallState.UpdateAvailable => "Update",
-        CatalogInstallState.UpToDate => IsExternal ? "Download Again" : "Reinstall",
-        _ => IsExternal ? "Download Installer" : "Install"
-    };
+    public string ActionLabel => IsGuided
+        ? (IsInstalled ? "Open Page" : "Download Page")
+        : Status.State switch
+        {
+            CatalogInstallState.UpdateAvailable => "Update",
+            CatalogInstallState.UpToDate => IsExternal ? "Download Again" : "Reinstall",
+            CatalogInstallState.InstalledUnknownVersion => IsExternal ? "Download Again" : "Reinstall",
+            _ => IsExternal ? "Download Installer" : "Install"
+        };
 
     public CatalogModRowViewModel(CatalogModStatus status)
     {
@@ -398,5 +406,34 @@ public sealed class MissingGraphicsRowViewModel
         ConfigXmlPath = configXmlPath;
         MissingCount = missingCount;
         SampleText = sampleText;
+    }
+}
+
+public sealed class DbDiffRowViewModel
+{
+    public DbDiffEntry Model { get; }
+    public string RelativePath => Model.RelativePath;
+    public string ToggleLabel => Model.IsDisabled ? "Restore" : "Disable";
+    public string StateText => Model.IsDisabled ? "Disabled" : "Active";
+
+    public DbDiffRowViewModel(DbDiffEntry model)
+    {
+        Model = model;
+    }
+}
+
+public sealed class SkinPackageRowViewModel
+{
+    public SkinPackageInfo Model { get; }
+    public string DisplayName => Model.DisplayName;
+    public string MetaText => $"{(string.IsNullOrWhiteSpace(Model.Author) ? "Unknown author" : Model.Author)}{(string.IsNullOrWhiteSpace(Model.Version) ? "" : $"  |  v{Model.Version}")}  |  {Model.AssetFileCount:N0} files";
+    public string HealthSummary => Model.HealthSummary;
+    public string StateText => Model.IsEnabled ? "Enabled" : "Disabled";
+    public string StateColor => Model.IsEnabled ? "#2EA043" : "#6E7681";
+    public string StateBg => Model.IsEnabled ? "#132A1C" : "#1F2630";
+
+    public SkinPackageRowViewModel(SkinPackageInfo model)
+    {
+        Model = model;
     }
 }

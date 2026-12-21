@@ -15,10 +15,10 @@
       <StackPanel Spacing="12">
         <TextBlock Classes="card-label" Text="CAREER SAVES &amp; PROFILE BINDING"/>
 
-        <ItemsControl ItemsSource="{Binding Saves}" IsVisible="{Binding HasSaves}">
-          <ItemsControl.ItemTemplate>
+        <ListBox ItemsSource="{Binding Saves}" SelectedItem="{Binding SelectedSave}" IsVisible="{Binding HasSaves}" Background="Transparent" BorderThickness="0">
+          <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:SaveFileRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,8"
+              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,6"
                       BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
                 <Grid ColumnDefinitions="*,110,110,Auto">
                   <StackPanel Grid.Column="0" Spacing="2">
@@ -41,8 +41,8 @@
                 </Grid>
               </Border>
             </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+          </ListBox.ItemTemplate>
+        </ListBox>
 
         <Grid ColumnDefinitions="*,190,Auto" IsVisible="{Binding HasSaves}">
           <TextBox Grid.Column="0" Text="{Binding SnapshotNote}" Watermark="Snapshot note (e.g. Before Champions League final)..." Margin="0,0,8,0"/>

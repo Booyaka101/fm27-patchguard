@@ -10,7 +10,8 @@ public enum CatalogSourceKind
 public enum CatalogDeliveryKind
 {
     ManagedArchive,
-    ExternalInstaller
+    ExternalInstaller,
+    GuidedExternal
 }
 
 public enum CatalogInstallState
@@ -41,7 +42,13 @@ public sealed record CatalogModEntry
     public string? FallbackDownloadUrl { get; init; }
     public string? ExpectedSha256 { get; init; }
     public string? PluginMatchName { get; init; }
+    public string? SkinMatchName { get; init; }
     public string? CoreFileMatchRelativePath { get; init; }
+    public IReadOnlyList<string> GraphicsPackMatchKeywords { get; init; } = [];
+    public IReadOnlyList<string> EditorDataMatchKeywords { get; init; } = [];
+    public bool MatchesRealNamesFix { get; init; }
+    public string? CompatibilityNote { get; init; }
+    public string? KnownBrokenBuild { get; init; }
     public bool MacDeliveryManagedOverride { get; init; }
 }
 

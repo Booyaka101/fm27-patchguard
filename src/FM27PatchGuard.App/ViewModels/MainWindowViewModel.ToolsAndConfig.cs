@@ -12,9 +12,15 @@ public sealed partial class MainWindowViewModel
     public ObservableCollection<GraphicsAssetMatchRowViewModel> AssetLookupMatches { get; } = [];
     public ObservableCollection<GraphicsCollisionRowViewModel> GraphicsCollisions { get; } = [];
     public ObservableCollection<MissingGraphicsRowViewModel> MissingGraphicsFiles { get; } = [];
+    public ObservableCollection<SkinPackageRowViewModel> Skins { get; } = [];
     public IReadOnlyList<string> FootCaModeOptions => PluginConfigService.ValidFootCaModes;
     public IReadOnlyList<string> FootCaScopeOptions => PluginConfigService.ValidFootCaScopes;
     public IReadOnlyList<GraphicsMappingKind> ConfigMappingKinds { get; } = Enum.GetValues<GraphicsMappingKind>();
+
+    [ObservableProperty] private bool _hasSkins;
+    [ObservableProperty] private string _overrideUid = "";
+    [ObservableProperty] private GraphicsMappingKind _overrideMappingKind = GraphicsMappingKind.PersonPortrait;
+    [ObservableProperty] private string _overrideStatusText = "Drops a single custom PNG into graphics\\_00_PatchGuard_Overrides without touching big packs.";
 
     [ObservableProperty] private bool _isAuditingGraphics;
     [ObservableProperty] private string _graphicsAuditSummary = "Click Run Audit to detect duplicate UID overrides and missing PNG entries.";
@@ -258,6 +264,48 @@ public sealed partial class MainWindowViewModel
         catch (Exception ex)
         {
             StatusMessage = $"Prune failed: {ex.Message}";
+        }
+    }
+
+    private void RefreshSkins(GameInstallation install, BepInExStatus bepStatus)
+    {
+        Skins.Clear();
+        foreach (var s in _skinInspectorService.InspectAll(install, bepStatus))
+            Skins.Add(new SkinPackageRowViewModel(s));
+        HasSkins = Skins.Count > 0;
+    }
+
+    [RelayCommand]
+    private async Task ActivateSkinAndClearCacheAsync(SkinPackageRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy) return;
+        try
+        {
+            var (deleted, freed) = _skinInspectorService.ActivateSkinAndClearCache(_install, row.Model, disableOtherSkins: false);
+            StatusMessage = $"Activated '{row.DisplayName}' and cleared cache ({deleted} files, {FileOperations.FormatBytes(freed)}).";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not activate skin: {ex.Message}";
+        }
+    }
+
+    public async Task InstallAssetOverrideAsync(string imagePath)
+    {
+        if (_install is null || IsBusy) return;
+        try
+        {
+            var dest = _graphicsService.InstallSingleAssetOverride(_install, imagePath, OverrideUid, OverrideMappingKind);
+            OverrideStatusText = $"Override saved: {Path.GetFileName(dest)} in _00_PatchGuard_Overrides.";
+            StatusMessage = OverrideStatusText;
+            OverrideUid = "";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            OverrideStatusText = $"Override failed: {ex.Message}";
+            StatusMessage = OverrideStatusText;
         }
     }
 }

@@ -191,15 +191,7 @@ public sealed class GraphicsDoctorService
         if (!Directory.Exists(folderPath))
             throw new DirectoryNotFoundException($"Graphics folder not found: {folderPath}");
 
-        var template = kind switch
-        {
-            GraphicsMappingKind.PersonPortrait => "graphics/pictures/person/{0}/portrait",
-            GraphicsMappingKind.ClubLogoNormal => "graphics/pictures/club/{0}/logo",
-            GraphicsMappingKind.ClubLogoIcon => "graphics/pictures/club/{0}/icon",
-            GraphicsMappingKind.CompLogoNormal => "graphics/pictures/comp/{0}/logo",
-            GraphicsMappingKind.CompTrophy => "graphics/pictures/comp/{0}/trophy",
-            _ => throw new ArgumentOutOfRangeException(nameof(kind))
-        };
+        var template = GetMappingTemplate(kind);
 
         var ids = Directory.EnumerateFiles(folderPath, "*.png")
             .Select(Path.GetFileNameWithoutExtension)
@@ -213,7 +205,71 @@ public sealed class GraphicsDoctorService
         if (ids.Length == 0)
             throw new InvalidOperationException("No numeric-ID .png files found directly inside the selected folder.");
 
-        var cfgPath = Path.Combine(folderPath, "config.xml");
+        WriteConfigXmlRecords(Path.Combine(folderPath, "config.xml"), ids.Select(id => (id, string.Format(template, id))));
+        return ids.Length;
+    }
+
+    public string InstallSingleAssetOverride(
+        GameInstallation install,
+        string sourceImagePath,
+        string uid,
+        GraphicsMappingKind kind)
+    {
+        var cleanUid = (uid ?? "").Trim();
+        if (string.IsNullOrEmpty(cleanUid) || !cleanUid.All(char.IsDigit))
+            throw new ArgumentException("UID must contain digits only.", nameof(uid));
+
+        if (!File.Exists(sourceImagePath))
+            throw new FileNotFoundException($"Image file not found: {sourceImagePath}");
+
+        var ext = Path.GetExtension(sourceImagePath).ToLowerInvariant();
+        if (ext is not (".png" or ".jpg" or ".jpeg"))
+            throw new NotSupportedException("Only .png, .jpg, and .jpeg images are supported for asset overrides.");
+
+        var overrideDir = Path.Combine(install.UserDataPath, "graphics", "_00_PatchGuard_Overrides");
+        Directory.CreateDirectory(overrideDir);
+
+        foreach (var oldExt in new[] { ".png", ".jpg", ".jpeg" })
+            FileOperations.TryDeleteFile(Path.Combine(overrideDir, cleanUid + oldExt));
+
+        var destImage = Path.Combine(overrideDir, cleanUid + ext);
+        File.Copy(sourceImagePath, destImage, overwrite: true);
+
+        var cfgPath = Path.Combine(overrideDir, "config.xml");
+        var records = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(cfgPath))
+        {
+            try
+            {
+                var doc = System.Xml.Linq.XDocument.Load(cfgPath);
+                foreach (var el in doc.Descendants("record"))
+                {
+                    var from = el.Attribute("from")?.Value;
+                    var to = el.Attribute("to")?.Value;
+                    if (!string.IsNullOrEmpty(from) && !string.IsNullOrEmpty(to))
+                        records[from] = to;
+                }
+            }
+            catch { }
+        }
+
+        records[cleanUid] = string.Format(GetMappingTemplate(kind), cleanUid);
+        WriteConfigXmlRecords(cfgPath, records.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase).Select(k => (k.Key, k.Value)));
+        return destImage;
+    }
+
+    private static string GetMappingTemplate(GraphicsMappingKind kind) => kind switch
+    {
+        GraphicsMappingKind.PersonPortrait => "graphics/pictures/person/{0}/portrait",
+        GraphicsMappingKind.ClubLogoNormal => "graphics/pictures/club/{0}/logo",
+        GraphicsMappingKind.ClubLogoIcon => "graphics/pictures/club/{0}/icon",
+        GraphicsMappingKind.CompLogoNormal => "graphics/pictures/comp/{0}/logo",
+        GraphicsMappingKind.CompTrophy => "graphics/pictures/comp/{0}/trophy",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    private static void WriteConfigXmlRecords(string cfgPath, IEnumerable<(string From, string To)> mappings)
+    {
         var tempPath = $"{cfgPath}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -239,11 +295,11 @@ public sealed class GraphicsDoctorService
 
                 writer.WriteStartElement("list");
                 writer.WriteAttributeString("id", "maps");
-                foreach (var id in ids)
+                foreach (var (from, to) in mappings)
                 {
                     writer.WriteStartElement("record");
-                    writer.WriteAttributeString("from", id);
-                    writer.WriteAttributeString("to", string.Format(template, id));
+                    writer.WriteAttributeString("from", from);
+                    writer.WriteAttributeString("to", to);
                     writer.WriteEndElement();
                 }
                 writer.WriteEndElement();
@@ -258,8 +314,6 @@ public sealed class GraphicsDoctorService
             FileOperations.TryDeleteFile(tempPath);
             throw;
         }
-
-        return ids.Length;
     }
 
     public Task<IReadOnlyList<GraphicsAssetMatch>> LookupAssetByUidAsync(

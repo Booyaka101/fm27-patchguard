@@ -17,7 +17,7 @@ public sealed class AppUpdateService
     public AppUpdateService(HttpClient? httpClient = null, string? currentVersion = null, string? releaseApiUrl = null)
     {
         _http = httpClient ?? CreateDefaultClient();
-        _currentVersion = VersionComparer.Normalize(currentVersion ?? typeof(AppUpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.3.0");
+        _currentVersion = VersionComparer.Normalize(currentVersion ?? typeof(AppUpdateService).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
         _releaseApiUrl = releaseApiUrl ?? DefaultReleaseApiUrl;
     }
 
@@ -125,7 +125,7 @@ public sealed class AppUpdateService
             }
 
             sha256 = Convert.ToHexString(hasher.GetHashAndReset());
-            var expected = info.ExpectedSha256 ?? await TryFetchExpectedChecksumAsync(info.ChecksumsUrl, fileName, ct).ConfigureAwait(false);
+            var expected = info.ExpectedSha256 ?? await FetchChecksumForAssetAsync(_http, info.ChecksumsUrl, fileName, ct).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(expected) && !string.Equals(sha256, expected.Trim(), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Update checksum mismatch for {fileName}. Expected {expected}, got {sha256}.");
 
@@ -174,14 +174,14 @@ public sealed class AppUpdateService
         };
     }
 
-    private async Task<string?> TryFetchExpectedChecksumAsync(string? checksumsUrl, string assetName, CancellationToken ct)
+    internal static async Task<string?> FetchChecksumForAssetAsync(HttpClient http, string? checksumsUrl, string assetName, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(checksumsUrl))
             return null;
 
         try
         {
-            var text = await _http.GetStringAsync(checksumsUrl, ct).ConfigureAwait(false);
+            var text = await http.GetStringAsync(checksumsUrl, ct).ConfigureAwait(false);
             foreach (var raw in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 var parts = raw.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
@@ -244,7 +244,7 @@ public sealed class AppUpdateService
     internal static HttpClient CreateDefaultClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FM27PatchGuard", "0.3.0"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FM27PatchGuard", "1.0.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
     }

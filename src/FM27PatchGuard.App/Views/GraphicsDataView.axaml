@@ -47,6 +47,56 @@
       </Border>
     </Grid>
 
+    <!-- Single-Asset Override & Skin Inspector -->
+    <Grid ColumnDefinitions="*,*">
+      <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="card-label" Text="SINGLE-ASSET OVERRIDE (_00_PATCHGUARD_OVERRIDES)"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox Text="{Binding OverrideUid}" Watermark="UID (e.g. 29179241)" MinWidth="135"/>
+            <ComboBox ItemsSource="{Binding ConfigMappingKinds}" SelectedItem="{Binding OverrideMappingKind}" MinWidth="145">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:GraphicsMappingKind">
+                  <TextBlock Text="{Binding}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Classes="primary" Content="Pick Image..." Click="OnInstallOverrideClick"/>
+          </StackPanel>
+          <TextBlock Text="{Binding OverrideStatusText}" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Classes="card" Margin="7,0,0,0">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="card-label" Text="INSTALLED SKINS"/>
+          <ItemsControl ItemsSource="{Binding Skins}" IsVisible="{Binding HasSkins}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SkinPackageRowViewModel">
+                <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10,7" Margin="0,0,0,6"
+                        BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel Spacing="1" Margin="0,0,8,0">
+                      <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12"/>
+                      <TextBlock Text="{Binding MetaText}" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+                    </StackPanel>
+                    <Border Grid.Column="1" Classes="pill" Background="{Binding StateBg}" Margin="0,0,8,0">
+                      <TextBlock Text="{Binding StateText}" FontSize="10" FontWeight="Bold" Foreground="{Binding StateColor}"/>
+                    </Border>
+                    <Button Grid.Column="2" Classes="secondary" Content="Activate + Clear Cache" Padding="8,4" FontSize="10"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ActivateSkinAndClearCacheCommand}"
+                            CommandParameter="{Binding}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="No custom skins installed in your FM27 skins folder."
+                     IsVisible="{Binding !HasSkins}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
     <!-- Graphics Packs -->
     <Border Classes="card">
       <StackPanel Spacing="8">

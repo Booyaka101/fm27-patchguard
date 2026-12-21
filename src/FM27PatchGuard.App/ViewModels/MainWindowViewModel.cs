@@ -32,6 +32,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly BepInExConfigStudioService _configStudioService = new();
     private readonly ModpackService _modpackService = new();
     private readonly SaveGuardService _saveGuardService;
+    private readonly BisectService _bisectService;
+    private readonly DatabaseDiffService _dbDiffService;
+    private readonly SkinInspectorService _skinInspectorService;
     private readonly CacheService _cacheService;
     private readonly AppUpdateService _appUpdateService = new();
     private readonly DownloadsWatcherService _downloadsWatcher = new();
@@ -47,6 +50,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private IReadOnlyList<GraphicsPackInfo> _rawPacks = [];
     private IReadOnlyList<LeftoverGraphicsFolder> _leftovers = [];
     private IReadOnlyList<EditorDataFileInfo> _rawEditors = [];
+    private IReadOnlyList<SkinInfo> _rawSkins = [];
     private IReadOnlyList<DiagnosticIssue> _allIssues = [];
     private CancellationTokenSource? _measureCts;
     private bool _preferencesLoaded;
@@ -68,7 +72,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isGameRunning;
     [ObservableProperty] private string _gameProcessLabel = "FM27 Closed";
     [ObservableProperty] private string _gameProcessColor = "#2EA043";
-    [ObservableProperty] private string _appVersionLabel = "v0.3.0  |  MIT License";
+    [ObservableProperty] private string _appVersionLabel = "v1.0.0  |  MIT License";
     [ObservableProperty] private string _appUpdateBanner = "";
     [ObservableProperty] private bool _hasAppUpdate;
 
@@ -148,7 +152,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _recoveryService = new PostPatchRecoveryService(
             _processGuard, _backupService, _realNamesService, _fingerprintService, _bepInExService, _inspector, _installer, _stateStore);
         _saveGuardService = new SaveGuardService(_processGuard, _stateStore);
+        _bisectService = new BisectService(_processGuard, _bepInExService, _editorService, _stateStore);
+        _dbDiffService = new DatabaseDiffService(_processGuard);
         _cacheService = new CacheService(_processGuard);
+        _skinInspectorService = new SkinInspectorService(_processGuard, _profileService, _cacheService);
 
         _downloadsWatcher.ModDownloadDetected += path =>
         {
@@ -169,7 +176,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             });
         };
 
-        var ver = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.3.0";
+        var ver = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         _appVersionLabel = $"v{ver}  |  MIT License";
     }
 
@@ -194,7 +201,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsDiagnosticsTab));
 
         if (value == 1 && CatalogMods.Count == 0 && !IsCatalogLoading && _install is not null)
-            _ = RefreshCatalogAsync();
+            _ = LoadCatalogInternalAsync(forceRefresh: false);
     }
 
     partial void OnWatchDownloadsFolderChanged(bool value)
@@ -444,6 +451,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _rawPacks = packs;
         _leftovers = leftovers;
         _rawEditors = editors;
+        _rawSkins = _profileService.ScanSkins(install);
 
         if (WatchGamePatches)
             _patchWatcher.Start(install);
@@ -519,6 +527,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         RefreshConfigStudio(install);
         RefreshLeftoverFolders(leftovers);
         RefreshSaves(install, state);
+        RefreshDatabaseDiff(install);
+        RefreshSkins(install, bep);
+        SyncBisectState(state);
         RunCrashDoctorInternal(install, bep);
 
         Issues.Clear();

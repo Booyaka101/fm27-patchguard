@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-0.3.0}"
+VERSION="${1:-1.0.0}"
 PUBLISH_DIR="${2:-publish/osx-arm64}"
 OUT_DMG="${3:-FM27PatchGuard-osx-arm64.dmg}"
 

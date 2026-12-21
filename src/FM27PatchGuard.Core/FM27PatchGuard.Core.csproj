@@ -7,9 +7,13 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>FM27PatchGuard.Core</RootNamespace>
     <AssemblyName>FM27PatchGuard.Core</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>1.0.0</Version>
     <Authors>Christo Bosch</Authors>
     <Company>Booyaka101</Company>
     <Copyright>Copyright (c) 2026 Christo Bosch</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\catalog\catalog.json" LogicalName="FM27PatchGuard.Core.catalog.json" />
+  </ItemGroup>
 </Project>
