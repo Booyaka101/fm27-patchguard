@@ -10,9 +10,16 @@ public sealed partial class MainWindowViewModel
 {
     public ObservableCollection<LeftoverFolderRowViewModel> LeftoverFolders { get; } = [];
     public ObservableCollection<GraphicsAssetMatchRowViewModel> AssetLookupMatches { get; } = [];
+    public ObservableCollection<GraphicsCollisionRowViewModel> GraphicsCollisions { get; } = [];
+    public ObservableCollection<MissingGraphicsRowViewModel> MissingGraphicsFiles { get; } = [];
     public IReadOnlyList<string> FootCaModeOptions => PluginConfigService.ValidFootCaModes;
     public IReadOnlyList<string> FootCaScopeOptions => PluginConfigService.ValidFootCaScopes;
     public IReadOnlyList<GraphicsMappingKind> ConfigMappingKinds { get; } = Enum.GetValues<GraphicsMappingKind>();
+
+    [ObservableProperty] private bool _isAuditingGraphics;
+    [ObservableProperty] private string _graphicsAuditSummary = "Click Run Audit to detect duplicate UID overrides and missing PNG entries.";
+    [ObservableProperty] private bool _hasGraphicsCollisions;
+    [ObservableProperty] private bool _hasMissingGraphicsFiles;
 
     // Foot-Free CA live controls
     [ObservableProperty] private bool _footCaInstalled;
@@ -188,5 +195,69 @@ public sealed partial class MainWindowViewModel
             item.Dispose();
         AssetLookupMatches.Clear();
         HasAssetMatches = false;
+    }
+
+    private void ClearCollisionItems()
+    {
+        foreach (var item in GraphicsCollisions)
+            item.Dispose();
+        GraphicsCollisions.Clear();
+        HasGraphicsCollisions = false;
+    }
+
+    [RelayCommand]
+    private async Task RunGraphicsAuditAsync()
+    {
+        if (_install is null || IsAuditingGraphics) return;
+        IsAuditingGraphics = true;
+        GraphicsAuditSummary = "Auditing graphics config.xml files...";
+        ClearCollisionItems();
+        MissingGraphicsFiles.Clear();
+        HasMissingGraphicsFiles = false;
+        try
+        {
+            var report = await _graphicsAuditService.AuditAsync(_install);
+            GraphicsAuditSummary = report.Summary;
+
+            foreach (var c in report.Collisions.Take(24))
+                GraphicsCollisions.Add(new GraphicsCollisionRowViewModel(c));
+            HasGraphicsCollisions = GraphicsCollisions.Count > 0;
+
+            var grouped = report.MissingEntries
+                .GroupBy(m => (m.PackName, m.ConfigXmlPath))
+                .OrderByDescending(g => g.Count());
+            foreach (var g in grouped)
+            {
+                var sample = string.Join(", ", g.Take(3).Select(x => x.FromAttr));
+                MissingGraphicsFiles.Add(new MissingGraphicsRowViewModel(g.Key.PackName, g.Key.ConfigXmlPath, g.Count(), $"Missing: {sample}"));
+            }
+            HasMissingGraphicsFiles = MissingGraphicsFiles.Count > 0;
+            StatusMessage = report.Summary;
+        }
+        catch (Exception ex)
+        {
+            GraphicsAuditSummary = $"Audit failed: {ex.Message}";
+            StatusMessage = GraphicsAuditSummary;
+        }
+        finally
+        {
+            IsAuditingGraphics = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PruneBrokenMappingsAsync(MissingGraphicsRowViewModel? row)
+    {
+        if (row is null || IsAuditingGraphics) return;
+        try
+        {
+            var removed = _graphicsAuditService.PruneBrokenMappings(row.ConfigXmlPath);
+            StatusMessage = $"Pruned {removed} broken mapping(s) from {row.PackName} (backup saved as config.xml.bak).";
+            await RunGraphicsAuditAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Prune failed: {ex.Message}";
+        }
     }
 }

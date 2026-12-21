@@ -17,10 +17,8 @@ jobs:
         include:
           - os: windows-latest
             rid: win-x64
-            archive: FM27PatchGuard-win-x64.zip
           - os: macos-latest
             rid: osx-arm64
-            archive: FM27PatchGuard-osx-arm64.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -47,23 +45,48 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -o publish/${{ matrix.rid }}
 
-      - name: Package Windows archive
+      - name: Package Windows ZIP and Inno Installer
         if: matrix.rid == 'win-x64'
         shell: pwsh
         run: |
-          Compress-Archive -Path "publish/win-x64/*" -DestinationPath "${{ matrix.archive }}" -Force
+          Compress-Archive -Path "publish/win-x64/*" -DestinationPath "FM27PatchGuard-win-x64.zip" -Force
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          if (-not $ver -or $ver -eq "main") { $ver = "0.3.0" }
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          iscc "/DMyAppVersion=$ver" packaging/windows/FM27PatchGuard.iss
+          Move-Item -Force "dist/FM27PatchGuard-Setup-win-x64.exe" "FM27PatchGuard-Setup-win-x64.exe"
 
-      - name: Package macOS archive
+      - name: Package macOS tar.gz and DMG
         if: matrix.rid == 'osx-arm64'
         shell: bash
         run: |
-          tar -czf "${{ matrix.archive }}" -C publish/osx-arm64 .
+          tar -czf "FM27PatchGuard-osx-arm64.tar.gz" -C publish/osx-arm64 .
+          VER="${GITHUB_REF_NAME#v}"
+          if [[ -z "$VER" || "$VER" == "main" ]]; then VER="0.3.0"; fi
+          chmod +x packaging/macos/create-dmg.sh
+          ./packaging/macos/create-dmg.sh "$VER" publish/osx-arm64 FM27PatchGuard-osx-arm64.dmg
 
-      - name: Upload artifact
+      - name: Upload Windows artifacts
+        if: matrix.rid == 'win-x64'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.rid }}
-          path: ${{ matrix.archive }}
+          name: win-x64
+          path: |
+            FM27PatchGuard-win-x64.zip
+            FM27PatchGuard-Setup-win-x64.exe
+
+      - name: Upload macOS artifacts
+        if: matrix.rid == 'osx-arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: osx-arm64
+          path: |
+            FM27PatchGuard-osx-arm64.tar.gz
+            FM27PatchGuard-osx-arm64.dmg
 
   publish-release:
     needs: build-assets
@@ -86,6 +109,8 @@ jobs:
         with:
           files: |
             artifacts/FM27PatchGuard-win-x64.zip
+            artifacts/FM27PatchGuard-Setup-win-x64.exe
             artifacts/FM27PatchGuard-osx-arm64.tar.gz
+            artifacts/FM27PatchGuard-osx-arm64.dmg
             artifacts/SHA256SUMS.txt
           generate_release_notes: true

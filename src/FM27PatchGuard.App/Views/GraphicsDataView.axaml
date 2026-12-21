@@ -114,6 +114,68 @@
       </StackPanel>
     </Border>
 
+    <!-- Graphics Conflict & Missing-File Auditor -->
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="card-label" Text="CONFLICT &amp; MISSING-FILE AUDITOR"/>
+            <TextBlock Text="{Binding GraphicsAuditSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="primary" Content="Run Audit"
+                  Command="{Binding RunGraphicsAuditCommand}" IsEnabled="{Binding !IsAuditingGraphics}"/>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding GraphicsCollisions}" IsVisible="{Binding HasGraphicsCollisions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:GraphicsCollisionRowViewModel">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="10,8" Margin="0,0,0,6"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock Text="{Binding Target}" Classes="mono" FontSize="11"/>
+                    <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="{StaticResource StatusWarn}"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Center" Margin="0,0,8,0">
+                    <Border Background="#0D1117" Width="56" Height="56" CornerRadius="4" ClipToBounds="True">
+                      <Image Source="{Binding WinnerThumb}" Stretch="Uniform"/>
+                    </Border>
+                    <TextBlock Text="Winner" FontSize="9" Foreground="{StaticResource StatusGood}" HorizontalAlignment="Center"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Center">
+                    <Border Background="#0D1117" Width="56" Height="56" CornerRadius="4" ClipToBounds="True">
+                      <Image Source="{Binding ShadowedThumb}" Stretch="Uniform"/>
+                    </Border>
+                    <TextBlock Text="Overridden" FontSize="9" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding MissingGraphicsFiles}" IsVisible="{Binding HasMissingGraphicsFiles}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MissingGraphicsRowViewModel">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="10,8" Margin="0,0,0,6"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding PackName, StringFormat='{}{0} (broken config.xml entries)'}" FontWeight="SemiBold" FontSize="12"/>
+                    <TextBlock Text="{Binding SampleText}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="secondary" Content="{Binding MissingCount, StringFormat='Prune {0}'}"
+                          Padding="10,4" FontSize="11"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).PruneBrokenMappingsCommand}"
+                          CommandParameter="{Binding}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
     <!-- Old FM Leftover Graphics Cleanup -->
     <Border Classes="card" IsVisible="{Binding HasLeftoverFolders}">
       <StackPanel Spacing="10">

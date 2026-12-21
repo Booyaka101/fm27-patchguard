@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -7,7 +8,7 @@ using FM27PatchGuard.Core.Services;
 
 namespace FM27PatchGuard.App.ViewModels;
 
-public sealed partial class MainWindowViewModel : ObservableObject
+public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
     private readonly InstallDiscoveryService _discovery = new();
     private readonly ProcessGuardService _processGuard = new();
@@ -17,6 +18,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly BuildFingerprintService _fingerprintService = new();
     private readonly BepInExService _bepInExService;
     private readonly GraphicsDoctorService _graphicsService = new();
+    private readonly GraphicsAuditService _graphicsAuditService = new();
     private readonly EditorDataService _editorService;
     private readonly DiagnosticsExporter _exporter = new();
     private readonly ModPackageInspector _inspector = new();
@@ -27,8 +29,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly PostPatchRecoveryService _recoveryService;
     private readonly CrashDoctorService _crashDoctor = new();
     private readonly PluginConfigService _pluginConfigService = new();
+    private readonly BepInExConfigStudioService _configStudioService = new();
+    private readonly ModpackService _modpackService = new();
+    private readonly SaveGuardService _saveGuardService;
     private readonly CacheService _cacheService;
     private readonly AppUpdateService _appUpdateService = new();
+    private readonly DownloadsWatcherService _downloadsWatcher = new();
+    private readonly PatchWatcherService _patchWatcher = new();
 
     private GameInstallation? _install;
     private PatchGuardInstallState? _installState;
@@ -36,11 +43,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private PatchDriftReport? _driftReport;
     private RealNamesStatus? _realNamesStatus;
     private BepInExStatus? _bepInExStatus;
+    private AppUpdateInfo? _pendingAppUpdate;
     private IReadOnlyList<GraphicsPackInfo> _rawPacks = [];
     private IReadOnlyList<LeftoverGraphicsFolder> _leftovers = [];
     private IReadOnlyList<EditorDataFileInfo> _rawEditors = [];
     private IReadOnlyList<DiagnosticIssue> _allIssues = [];
     private CancellationTokenSource? _measureCts;
+    private bool _preferencesLoaded;
 
     public ObservableCollection<GameInstallation> Installations { get; } = [];
     public ObservableCollection<PluginRowViewModel> Plugins { get; } = [];
@@ -59,9 +68,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isGameRunning;
     [ObservableProperty] private string _gameProcessLabel = "FM27 Closed";
     [ObservableProperty] private string _gameProcessColor = "#2EA043";
-    [ObservableProperty] private string _appVersionLabel = "v0.2.0  |  MIT License";
+    [ObservableProperty] private string _appVersionLabel = "v0.3.0  |  MIT License";
     [ObservableProperty] private string _appUpdateBanner = "";
     [ObservableProperty] private bool _hasAppUpdate;
+
+    // Smart watcher banners & preferences
+    [ObservableProperty] private bool _watchDownloadsFolder = true;
+    [ObservableProperty] private bool _watchGamePatches = true;
+    [ObservableProperty] private bool _minimizeToTrayOnClose;
+    [ObservableProperty] private bool _hasDetectedDownload;
+    [ObservableProperty] private string _detectedDownloadPath = "";
+    [ObservableProperty] private string _detectedDownloadLabel = "";
+    [ObservableProperty] private bool _hasPatchAlert;
+    [ObservableProperty] private string _patchAlertMessage = "";
 
     [ObservableProperty] private bool _hasInstall;
     [ObservableProperty] private string _storefrontLabel = "No install";
@@ -128,9 +147,29 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _profileService = new ProfileService(_processGuard, _bepInExService, _editorService, _stateStore);
         _recoveryService = new PostPatchRecoveryService(
             _processGuard, _backupService, _realNamesService, _fingerprintService, _bepInExService, _inspector, _installer, _stateStore);
+        _saveGuardService = new SaveGuardService(_processGuard, _stateStore);
         _cacheService = new CacheService(_processGuard);
 
-        var ver = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.2.0";
+        _downloadsWatcher.ModDownloadDetected += path =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                DetectedDownloadPath = path;
+                DetectedDownloadLabel = $"New FM27 download detected: {Path.GetFileName(path)}";
+                HasDetectedDownload = true;
+            });
+        };
+
+        _patchWatcher.PatchActivityDetected += msg =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                PatchAlertMessage = $"FM27 update detected: {msg}";
+                HasPatchAlert = true;
+            });
+        };
+
+        var ver = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.3.0";
         _appVersionLabel = $"v{ver}  |  MIT License";
     }
 
@@ -140,7 +179,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsPatchGuardTab => SelectedTabIndex == 3;
     public bool IsPluginsTab => SelectedTabIndex == 4;
     public bool IsGraphicsTab => SelectedTabIndex == 5;
-    public bool IsDiagnosticsTab => SelectedTabIndex == 6;
+    public bool IsSavesTab => SelectedTabIndex == 6;
+    public bool IsDiagnosticsTab => SelectedTabIndex == 7;
 
     partial void OnSelectedTabIndexChanged(int value)
     {
@@ -150,16 +190,34 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsPatchGuardTab));
         OnPropertyChanged(nameof(IsPluginsTab));
         OnPropertyChanged(nameof(IsGraphicsTab));
+        OnPropertyChanged(nameof(IsSavesTab));
         OnPropertyChanged(nameof(IsDiagnosticsTab));
 
         if (value == 1 && CatalogMods.Count == 0 && !IsCatalogLoading && _install is not null)
             _ = RefreshCatalogAsync();
     }
 
-    partial void OnEditorSearchTextChanged(string value)
+    partial void OnWatchDownloadsFolderChanged(bool value)
     {
-        ApplyEditorFilter();
+        if (!_preferencesLoaded) return;
+        if (value) _downloadsWatcher.Start(); else _downloadsWatcher.Stop();
+        _ = SavePreferencesAsync();
     }
+
+    partial void OnWatchGamePatchesChanged(bool value)
+    {
+        if (!_preferencesLoaded) return;
+        if (value && _install is not null) _patchWatcher.Start(_install); else _patchWatcher.Stop();
+        _ = SavePreferencesAsync();
+    }
+
+    partial void OnMinimizeToTrayOnCloseChanged(bool value)
+    {
+        if (!_preferencesLoaded) return;
+        _ = SavePreferencesAsync();
+    }
+
+    partial void OnEditorSearchTextChanged(string value) => ApplyEditorFilter();
 
     partial void OnSelectedPreviewChoiceChanged(ModSubChoice? value)
     {
@@ -179,9 +237,57 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public async Task InitializeAsync()
     {
+        var globalState = await _stateStore.LoadAsync();
+        WatchDownloadsFolder = globalState.WatchDownloadsFolder;
+        WatchGamePatches = globalState.WatchGamePatches;
+        MinimizeToTrayOnClose = globalState.MinimizeToTrayOnClose;
+        _preferencesLoaded = true;
+
         await RefreshAllAsync();
+
+        if (WatchDownloadsFolder)
+            _downloadsWatcher.Start();
+
         _ = CheckAppUpdateSilentlyAsync();
     }
+
+    private async Task SavePreferencesAsync()
+    {
+        var state = await _stateStore.LoadAsync();
+        await _stateStore.SaveAsync(state with
+        {
+            WatchDownloadsFolder = WatchDownloadsFolder,
+            WatchGamePatches = WatchGamePatches,
+            MinimizeToTrayOnClose = MinimizeToTrayOnClose
+        });
+    }
+
+    [RelayCommand]
+    private async Task InspectDetectedDownloadAsync()
+    {
+        var path = DetectedDownloadPath;
+        HasDetectedDownload = false;
+        if (string.IsNullOrEmpty(path)) return;
+
+        if (path.EndsWith(".patchguard.json", StringComparison.OrdinalIgnoreCase))
+            await InspectModpackImportAsync(path);
+        else
+            await InspectModSourceAsync(path);
+    }
+
+    [RelayCommand]
+    private void DismissDetectedDownload() => HasDetectedDownload = false;
+
+    [RelayCommand]
+    private async Task OpenPatchAlertRecoveryAsync()
+    {
+        HasPatchAlert = false;
+        SelectedTabIndex = 3;
+        await RefreshAllAsync();
+    }
+
+    [RelayCommand]
+    private void DismissPatchAlert() => HasPatchAlert = false;
 
     private async Task CheckAppUpdateSilentlyAsync()
     {
@@ -190,9 +296,49 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             Dispatcher.UIThread.Post(() =>
             {
+                _pendingAppUpdate = info;
                 HasAppUpdate = true;
                 AppUpdateBanner = info.Summary;
             });
+        }
+    }
+
+    [RelayCommand]
+    private async Task InstallAppUpdateAsync()
+    {
+        if (_pendingAppUpdate is null || IsDownloading)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_pendingAppUpdate.DownloadUrl))
+        {
+            if (!string.IsNullOrWhiteSpace(_pendingAppUpdate.ReleaseUrl))
+                Process.Start(new ProcessStartInfo { FileName = _pendingAppUpdate.ReleaseUrl, UseShellExecute = true });
+            return;
+        }
+
+        IsDownloading = true;
+        try
+        {
+            var staged = await _appUpdateService.DownloadAndStageUpdateAsync(_pendingAppUpdate);
+            if (OperatingSystem.IsWindows())
+            {
+                var psi = AppUpdateService.BuildWindowsApplyStartInfo(staged, AppContext.BaseDirectory, Environment.ProcessId);
+                Process.Start(psi);
+                Environment.Exit(0);
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo { FileName = staged, UseShellExecute = true });
+                StatusMessage = $"Downloaded update to {staged}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Self-update failed: {ex.Message}";
+        }
+        finally
+        {
+            IsDownloading = false;
         }
     }
 
@@ -299,6 +445,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _leftovers = leftovers;
         _rawEditors = editors;
 
+        if (WatchGamePatches)
+            _patchWatcher.Start(install);
+
         var issues = new List<DiagnosticIssue>();
         if (install.IsLockedWindowsApps)
         {
@@ -328,7 +477,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         _allIssues = issues.OrderByDescending(i => i.Severity).ToArray();
 
-        // Populate Patch Guard view
         DriftSummary = drift.Summary;
         DriftColor = drift.GameBinaryChanged ? "#F85149" : drift.NeedsReapply ? "#D29922" : "#2EA043";
         DriftBg = drift.GameBinaryChanged ? "#321617" : drift.NeedsReapply ? "#2E220D" : "#132A1C";
@@ -348,14 +496,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         CanReapplyRealNames = !string.IsNullOrEmpty(state.RegisteredRealNamesSource)
                               && (File.Exists(state.RegisteredRealNamesSource) || Directory.Exists(state.RegisteredRealNamesSource));
 
-        // Populate BepInEx view
         BepInExKindLabel = bep.KindLabel;
         BepInExHooksLabel = $"winhttp.dll: {(bep.HasWinhttpDll ? "OK" : "missing")}  |  version.dll: {(bep.HasVersionDll ? "PRESENT (conflict)" : "absent")}  |  doorstop_config.ini: {(bep.HasDoorstopConfig ? "OK" : "missing")}";
         Plugins.Clear();
         foreach (var p in bep.Plugins)
             Plugins.Add(new PluginRowViewModel(p));
 
-        // Populate Graphics & Editor Data view
         GraphicsPacks.Clear();
         foreach (var g in packs)
             GraphicsPacks.Add(new GraphicsPackRowViewModel(g));
@@ -367,21 +513,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
         foreach (var mod in state.InstalledMods.OrderByDescending(m => m.InstalledUtc))
             InstalledMods.Add(new InstalledModRowViewModel(mod));
 
-        // Populate Phase 2 sections
         SyncProfilesFromState(state);
         RefreshRecoveryPlan();
         RefreshPluginConfigAndCache(install);
+        RefreshConfigStudio(install);
         RefreshLeftoverFolders(leftovers);
+        RefreshSaves(install, state);
         RunCrashDoctorInternal(install, bep);
 
-        // Populate Issues & Diagnostics
         Issues.Clear();
         foreach (var issue in _allIssues)
             Issues.Add(new IssueRowViewModel(issue));
 
         DiagnosticReportText = _exporter.BuildSanitizedReport(install, fp, drift, rn, bep, packs, editors, _allIssues);
 
-        // Overview KPIs
         KpiPatchStatus = drift.NeedsReapply ? "Drift" : "Clean";
         KpiPatchColor = drift.GameBinaryChanged ? "#F85149" : drift.NeedsReapply ? "#D29922" : "#2EA043";
         KpiPatchSub = rn.IsApplied ? "Real Names active" : $"{rn.RemainingLicensingFileCount} licensing files";
@@ -606,7 +751,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         IsBusy = true;
-        SelectedTabIndex = 2; // Install Mods tab
+        SelectedTabIndex = 2;
         StatusMessage = $"Inspecting {Path.GetFileName(sourcePath)}...";
         try
         {
@@ -748,5 +893,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IsGameRunning = _processGuard.IsGameRunning(out var pids);
         GameProcessLabel = IsGameRunning ? $"FM27 Running (PID {pids[0]})" : "FM27 Closed";
         GameProcessColor = IsGameRunning ? "#D29922" : "#2EA043";
+    }
+
+    public void Dispose()
+    {
+        _downloadsWatcher.Dispose();
+        _patchWatcher.Dispose();
+        _measureCts?.Dispose();
+        ClearAssetMatches();
+        ClearCollisionItems();
     }
 }

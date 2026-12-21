@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:FM27PatchGuard.App.ViewModels"
+             xmlns:models="using:FM27PatchGuard.Core.Models"
              x:Class="FM27PatchGuard.App.Views.PluginsView"
              x:DataType="vm:MainWindowViewModel">
   <StackPanel Spacing="18">
@@ -89,6 +90,61 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Text="No plugins found in BepInEx\plugins." IsVisible="{Binding !Plugins.Count}" Foreground="{StaticResource TextMuted}"/>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="card-label" Text="BEPINEX PLUGIN CONFIG STUDIO"/>
+            <TextBlock Text="{Binding ConfigStudioStatus}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsEnabled="{Binding HasConfigFiles}">
+            <Button Classes="secondary" Content="Reset Defaults" Command="{Binding ResetConfigStudioDefaultsCommand}"/>
+            <Button Classes="primary" Content="Save Config" Command="{Binding SaveConfigStudioCommand}"/>
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="260,*" IsVisible="{Binding HasConfigFiles}">
+          <ComboBox Grid.Column="0" ItemsSource="{Binding ConfigFiles}" SelectedItem="{Binding SelectedConfigFile}" Margin="0,0,8,0">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:BepInExConfigFile">
+                <TextBlock Text="{Binding DisplayName}"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBox Grid.Column="1" Text="{Binding ConfigSearchText}" Watermark="Filter settings by section, key, or description..."/>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding FilteredConfigEntries}" IsVisible="{Binding HasConfigFiles}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ConfigEntryRowViewModel">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <Grid ColumnDefinitions="*,220,Auto">
+                  <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Section, StringFormat='[{0}]'}" FontSize="11" Foreground="{StaticResource AccentGold}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Key}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding DefaultLabel}" FontSize="10" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Panel Grid.Column="1" VerticalAlignment="Center">
+                    <CheckBox IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBoolean}" Content="Enabled"/>
+                    <ComboBox ItemsSource="{Binding AcceptableValues}" SelectedItem="{Binding Value}" IsVisible="{Binding IsChoice}" HorizontalAlignment="Stretch"/>
+                    <TextBox Text="{Binding Value}" IsVisible="{Binding IsText}"/>
+                  </Panel>
+                  <Button Grid.Column="2" Classes="secondary" Content="Reset" Padding="8,4" FontSize="10" Margin="8,0,0,0"
+                          VerticalAlignment="Center" IsEnabled="{Binding CanReset}"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetSingleConfigEntryCommand}"
+                          CommandParameter="{Binding}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
     </Border>
 

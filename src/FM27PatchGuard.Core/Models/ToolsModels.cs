@@ -47,5 +47,9 @@ public sealed record AppUpdateInfo
     public string? LatestVersion { get; init; }
     public required bool IsUpdateAvailable { get; init; }
     public string? ReleaseUrl { get; init; }
+    public string? DownloadUrl { get; init; }
+    public string? AssetFileName { get; init; }
+    public string? ChecksumsUrl { get; init; }
+    public string? ExpectedSha256 { get; init; }
     public required string Summary { get; init; }
 }

@@ -20,12 +20,16 @@ public sealed record PatchGuardInstallState
     public List<InstalledModRecord> InstalledMods { get; init; } = [];
     public List<ModProfile> Profiles { get; init; } = [];
     public string? ActiveProfileName { get; init; }
+    public Dictionary<string, string> SaveProfileBindings { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed record PatchGuardState
 {
     public int SchemaVersion { get; init; } = 1;
     public Dictionary<string, PatchGuardInstallState> Installs { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool WatchDownloadsFolder { get; init; } = true;
+    public bool WatchGamePatches { get; init; } = true;
+    public bool MinimizeToTrayOnClose { get; init; }
 }
 
 public sealed record PatchDriftReport

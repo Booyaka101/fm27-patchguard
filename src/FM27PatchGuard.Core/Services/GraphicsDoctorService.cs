@@ -385,7 +385,7 @@ public sealed class GraphicsDoctorService
         }
     }
 
-    private static string? ResolveImagePath(string cfgDir, string fromAttr)
+    internal static string? ResolveImagePath(string cfgDir, string fromAttr)
     {
         var rel = fromAttr.Replace('/', Path.DirectorySeparatorChar);
         foreach (var ext in new[] { ".png", ".jpg", ".jpeg" })
@@ -401,7 +401,7 @@ public sealed class GraphicsDoctorService
     /// Avoids recursively scanning massive flat PNG folders (e.g. 540k+ facepacks) when
     /// config.xml is already present at the folder root.
     /// </summary>
-    private static List<string> FindConfigXmlSmart(string rootDir, int maxDepth)
+    internal static List<string> FindConfigXmlSmart(string rootDir, int maxDepth)
     {
         var results = new List<string>();
         var queue = new Queue<(string Dir, int Depth)>();

@@ -29,7 +29,12 @@ public partial class MainWindow : Window
 
         var first = e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath();
         if (!string.IsNullOrEmpty(first))
-            await ViewModel.InspectModSourceAsync(first);
+        {
+            if (first.EndsWith(".patchguard.json", StringComparison.OrdinalIgnoreCase))
+                await ViewModel.InspectModpackImportAsync(first);
+            else
+                await ViewModel.InspectModSourceAsync(first);
+        }
     }
 
     private async void OnBrowseInstallClick(object? sender, RoutedEventArgs e)

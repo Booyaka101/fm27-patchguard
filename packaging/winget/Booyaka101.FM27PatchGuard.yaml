@@ -1,0 +1,25 @@
+PackageIdentifier: Booyaka101.FM27PatchGuard
+PackageVersion: 0.3.0
+PackageLocale: en-US
+Publisher: Christo Bosch
+PublisherUrl: https://github.com/Booyaka101/fm27-patchguard
+PackageName: FM27 PatchGuard
+PackageUrl: https://github.com/Booyaka101/fm27-patchguard
+License: MIT
+LicenseUrl: https://github.com/Booyaka101/fm27-patchguard/blob/main/LICENSE
+ShortDescription: Cross-platform mod manager, patch drift guard, and diagnostic tool for Football Manager 27.
+Tags:
+  - football-manager
+  - fm27
+  - mod-manager
+  - bepinex
+Installers:
+  - Architecture: x64
+    InstallerType: inno
+    InstallerUrl: https://github.com/Booyaka101/fm27-patchguard/releases/download/v0.3.0/FM27PatchGuard-Setup-win-x64.exe
+    InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
+    InstallerSwitches:
+      Silent: /VERYSILENT /NORESTART
+      SilentWithProgress: /SILENT /NORESTART
+ManifestType: singleton
+ManifestVersion: 1.6.0

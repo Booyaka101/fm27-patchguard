@@ -253,20 +253,150 @@ public sealed class GraphicsAssetMatchRowViewModel : IDisposable
     public GraphicsAssetMatchRowViewModel(GraphicsAssetMatch model)
     {
         Model = model;
-        try
-        {
-            var bytes = File.ReadAllBytes(model.ImagePath);
-            using var ms = new MemoryStream(bytes);
-            Thumbnail = Bitmap.DecodeToWidth(ms, 128);
-        }
-        catch
-        {
-            Thumbnail = null;
-        }
+        Thumbnail = ThumbnailHelper.TryDecode(model.ImagePath, 128);
     }
 
     public void Dispose()
     {
         Thumbnail?.Dispose();
+    }
+}
+
+internal static class ThumbnailHelper
+{
+    public static Bitmap? TryDecode(string path, int width)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            using var ms = new MemoryStream(bytes);
+            return Bitmap.DecodeToWidth(ms, width);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}
+
+public sealed partial class ConfigEntryRowViewModel : ObservableObject
+{
+    public BepInExConfigEntry Model { get; }
+    public string Section => Model.Section;
+    public string Key => Model.Key;
+    public string Description => Model.Description;
+    public string DefaultLabel => Model.DefaultValue is null ? "" : $"Default: {Model.DefaultValue}";
+    public IReadOnlyList<string> AcceptableValues => Model.AcceptableValues;
+    public bool IsBoolean => Model.Kind == ConfigValueKind.Boolean;
+    public bool IsChoice => Model.Kind == ConfigValueKind.Choice;
+    public bool IsText => !IsBoolean && !IsChoice;
+    public bool CanReset => Model.DefaultValue is not null;
+
+    [ObservableProperty]
+    private string _value;
+
+    public bool BoolValue
+    {
+        get => bool.TryParse(Value, out var b) && b;
+        set
+        {
+            Value = value ? "true" : "false";
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsModified =>
+        Model.DefaultValue is not null && !string.Equals(Value.Trim(), Model.DefaultValue.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    partial void OnValueChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsModified));
+        if (IsBoolean)
+            OnPropertyChanged(nameof(BoolValue));
+    }
+
+    public void ResetToDefault()
+    {
+        if (Model.DefaultValue is not null)
+            Value = Model.DefaultValue;
+    }
+
+    public ConfigEntryRowViewModel(BepInExConfigEntry model)
+    {
+        Model = model;
+        _value = model.Value;
+    }
+}
+
+public sealed class SaveFileRowViewModel
+{
+    public SaveFileInfo Model { get; }
+    public string FileName => Model.FileName;
+    public string SizeText => FileOperations.FormatBytes(Model.SizeBytes);
+    public string ModifiedText => Model.LastModifiedUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+    public string BoundProfileText => string.IsNullOrWhiteSpace(Model.BoundProfileName) ? "Unbound" : Model.BoundProfileName;
+    public string SnapshotsText => $"{Model.SnapshotCount} snapshot(s)";
+
+    public SaveFileRowViewModel(SaveFileInfo model)
+    {
+        Model = model;
+    }
+}
+
+public sealed class SaveSnapshotRowViewModel
+{
+    public SaveSnapshotRecord Model { get; }
+    public string OriginalFileName => Model.OriginalFileName;
+    public string CreatedText => Model.CreatedUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+    public string SizeText => FileOperations.FormatBytes(Model.SizeBytes);
+    public string NoteText => string.IsNullOrWhiteSpace(Model.Note) ? "Manual snapshot" : Model.Note;
+
+    public SaveSnapshotRowViewModel(SaveSnapshotRecord model)
+    {
+        Model = model;
+    }
+}
+
+public sealed class GraphicsCollisionRowViewModel : IDisposable
+{
+    public GraphicsCollision Model { get; }
+    public string Target => Model.MappingTarget;
+    public string WinnerPack => Model.Entries.FirstOrDefault(e => e.IsWinner)?.PackName ?? "-";
+    public string ShadowedPack => Model.Entries.FirstOrDefault(e => !e.IsWinner)?.PackName ?? "-";
+    public string Summary => $"{WinnerPack} overrides {ShadowedPack}" + (Model.Entries.Count > 2 ? $" (+{Model.Entries.Count - 2} more)" : "");
+    public Bitmap? WinnerThumb { get; }
+    public Bitmap? ShadowedThumb { get; }
+
+    public GraphicsCollisionRowViewModel(GraphicsCollision model)
+    {
+        Model = model;
+        var winner = model.Entries.FirstOrDefault(e => e.IsWinner);
+        var shadowed = model.Entries.FirstOrDefault(e => !e.IsWinner);
+        if (winner is not null)
+            WinnerThumb = ThumbnailHelper.TryDecode(winner.ImagePath, 96);
+        if (shadowed is not null)
+            ShadowedThumb = ThumbnailHelper.TryDecode(shadowed.ImagePath, 96);
+    }
+
+    public void Dispose()
+    {
+        WinnerThumb?.Dispose();
+        ShadowedThumb?.Dispose();
+    }
+}
+
+public sealed class MissingGraphicsRowViewModel
+{
+    public string PackName { get; }
+    public string ConfigXmlPath { get; }
+    public int MissingCount { get; }
+    public string SampleText { get; }
+
+    public MissingGraphicsRowViewModel(string packName, string configXmlPath, int missingCount, string sampleText)
+    {
+        PackName = packName;
+        ConfigXmlPath = configXmlPath;
+        MissingCount = missingCount;
+        SampleText = sampleText;
     }
 }

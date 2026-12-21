@@ -11,7 +11,7 @@
                    Foreground="{StaticResource TextSecondary}"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="secondary" Content="Crash Doctor" Command="{Binding SelectTabCommand}" CommandParameter="6"/>
+        <Button Classes="secondary" Content="Crash Doctor" Command="{Binding SelectTabCommand}" CommandParameter="7"/>
         <Button Classes="secondary" Content="Backup Vanilla" Command="{Binding CreateBackupCommand}"/>
         <Button Classes="secondary" Content="Copy Support Bundle" Click="OnCopyReportClick"/>
       </StackPanel>

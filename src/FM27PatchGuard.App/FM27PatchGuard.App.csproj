@@ -10,7 +10,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>FM27PatchGuard.App</RootNamespace>
     <AssemblyName>FM27PatchGuard.App</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Authors>Christo Bosch</Authors>
     <Company>Booyaka101</Company>

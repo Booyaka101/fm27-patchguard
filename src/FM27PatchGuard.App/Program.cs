@@ -34,6 +34,9 @@ internal static class Program
         var exporter = new DiagnosticsExporter();
         var launcher = new GameLauncherService();
         var pluginConfig = new PluginConfigService();
+        var configStudio = new BepInExConfigStudioService();
+        var stateStore = new StateStore();
+        var saveGuard = new SaveGuardService(processGuard, stateStore);
         var cacheSvc = new CacheService(processGuard);
         var crashDoctor = new CrashDoctorService();
 
@@ -65,6 +68,9 @@ internal static class Program
             var launchTarget = launcher.ResolveLaunchTarget(install);
             var footCfg = pluginConfig.ReadFootCaFreeConfig(install);
             var consoleCfg = pluginConfig.ReadBepInExConsoleConfig(install);
+            var cfgFiles = configStudio.ScanConfigFiles(install);
+            var state = await stateStore.GetOrCreateInstallStateAsync(install);
+            var saves = saveGuard.ScanSaves(install, state);
             var crash = crashDoctor.Analyze(install, bep);
 
             var issues = bep.Issues
@@ -77,6 +83,8 @@ internal static class Program
             Console.WriteLine($"Launch Target: {launchTarget.Description} -> {launchTarget.FileName} {launchTarget.Arguments}");
             Console.WriteLine($"Foot-Free CA: installed={footCfg.IsInstalled}, mode={footCfg.Mode}, scope={footCfg.Scope}");
             Console.WriteLine($"BepInEx Console: hasConfig={consoleCfg.HasConfigFile}, enabled={consoleCfg.IsEnabled}");
+            Console.WriteLine($"Config Studio: {cfgFiles.Count} .cfg file(s) ({cfgFiles.Sum(c => c.Entries.Count)} entries)");
+            Console.WriteLine($"Save Guard: {saves.Count} .fm save(s) found");
             Console.WriteLine($"Crash Doctor: [{crash.Severity}] {crash.Headline}");
             Console.WriteLine(new string('-', 60));
         }
