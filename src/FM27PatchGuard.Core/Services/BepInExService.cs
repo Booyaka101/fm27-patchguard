@@ -447,9 +447,10 @@ public sealed partial class BepInExService
 
             if (!string.IsNullOrEmpty(sidecarLogPath) && File.Exists(sidecarLogPath))
             {
-                foreach (var line in FileOperations.ReadTailLines(sidecarLogPath, 40).Reverse())
+                var tailLines = FileOperations.ReadTailLines(sidecarLogPath, 40);
+                for (int i = tailLines.Length - 1; i >= 0; i--)
                 {
-                    var m = SemanticVersionRegex().Match(line);
+                    var m = SemanticVersionRegex().Match(tailLines[i]);
                     if (m.Success)
                         return m.Groups[1].Value;
                 }
