@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore FM27PatchGuard.sln
+
+      - name: Build
+        run: dotnet build FM27PatchGuard.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test FM27PatchGuard.sln -c Release --no-build --verbosity normal
+
+      - name: Publish (${{ matrix.rid }})
+        run: >
+          dotnet publish src/FM27PatchGuard.App/FM27PatchGuard.App.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          --self-contained false
+          -o publish/${{ matrix.rid }}

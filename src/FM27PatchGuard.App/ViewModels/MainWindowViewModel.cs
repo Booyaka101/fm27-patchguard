@@ -1,0 +1,531 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FM27PatchGuard.Core.Models;
+using FM27PatchGuard.Core.Services;
+
+namespace FM27PatchGuard.App.ViewModels;
+
+public sealed partial class MainWindowViewModel : ObservableObject
+{
+    private readonly InstallDiscoveryService _discovery = new();
+    private readonly ProcessGuardService _processGuard = new();
+    private readonly StateStore _stateStore = new();
+    private readonly BackupService _backupService;
+    private readonly RealNamesFixService _realNamesService;
+    private readonly BuildFingerprintService _fingerprintService = new();
+    private readonly BepInExService _bepInExService;
+    private readonly GraphicsDoctorService _graphicsService = new();
+    private readonly EditorDataService _editorService;
+    private readonly DiagnosticsExporter _exporter = new();
+
+    private GameInstallation? _install;
+    private PatchGuardInstallState? _installState;
+    private BuildFingerprint? _currentFingerprint;
+    private PatchDriftReport? _driftReport;
+    private RealNamesStatus? _realNamesStatus;
+    private BepInExStatus? _bepInExStatus;
+    private IReadOnlyList<GraphicsPackInfo> _rawPacks = [];
+    private IReadOnlyList<LeftoverGraphicsFolder> _leftovers = [];
+    private IReadOnlyList<EditorDataFileInfo> _rawEditors = [];
+    private IReadOnlyList<DiagnosticIssue> _allIssues = [];
+    private CancellationTokenSource? _measureCts;
+
+    public ObservableCollection<GameInstallation> Installations { get; } = [];
+    public ObservableCollection<PluginRowViewModel> Plugins { get; } = [];
+    public ObservableCollection<GraphicsPackRowViewModel> GraphicsPacks { get; } = [];
+    public ObservableCollection<EditorDataRowViewModel> EditorFiles { get; } = [];
+    public ObservableCollection<IssueRowViewModel> Issues { get; } = [];
+
+    [ObservableProperty] private GameInstallation? _selectedInstallation;
+    [ObservableProperty] private bool _hasMultipleInstalls;
+
+    [ObservableProperty] private int _selectedTabIndex;
+    [ObservableProperty] private bool _isBusy;
+    [ObservableProperty] private string _statusMessage = "Initializing...";
+    [ObservableProperty] private bool _isGameRunning;
+    [ObservableProperty] private string _gameProcessLabel = "FM27 Closed";
+    [ObservableProperty] private string _gameProcessColor = "#2EA043";
+
+    [ObservableProperty] private bool _hasInstall;
+    [ObservableProperty] private string _storefrontLabel = "No install";
+    [ObservableProperty] private string _installPath = "Browse to select your FM27 folder";
+    [ObservableProperty] private string _versionLabel = "-";
+    [ObservableProperty] private string _writabilityLabel = "-";
+    [ObservableProperty] private string _dbVersionsLabel = "-";
+
+    // Overview KPIs
+    [ObservableProperty] private string _kpiPatchStatus = "-";
+    [ObservableProperty] private string _kpiPatchSub = "Waiting for scan";
+    [ObservableProperty] private string _kpiPatchColor = "#8B949E";
+    [ObservableProperty] private string _kpiPluginCount = "0";
+    [ObservableProperty] private string _kpiPluginSub = "BepInEx not scanned";
+    [ObservableProperty] private string _kpiGraphicsCount = "0";
+    [ObservableProperty] private string _kpiGraphicsSub = "Graphics not scanned";
+    [ObservableProperty] private string _kpiIssueCount = "0";
+    [ObservableProperty] private string _kpiIssueSub = "No issues";
+
+    // Patch Guard tab
+    [ObservableProperty] private string _driftSummary = "Run Refresh to inspect patch drift.";
+    [ObservableProperty] private string _driftColor = "#8B949E";
+    [ObservableProperty] private string _driftBg = "#1F2630";
+    [ObservableProperty] private string _realNamesSummary = "-";
+    [ObservableProperty] private string _fmExeHashText = "-";
+    [ObservableProperty] private string _gameAssemblyHashText = "-";
+    [ObservableProperty] private string _portraitsHashText = "-";
+    [ObservableProperty] private string _backupSummary = "No vanilla backup yet";
+    [ObservableProperty] private bool _hasBackup;
+    [ObservableProperty] private bool _includePortraitsInBackup;
+    [ObservableProperty] private string _registeredRealNamesPath = "None selected";
+    [ObservableProperty] private bool _canReapplyRealNames;
+
+    // BepInEx tab
+    [ObservableProperty] private string _bepInExKindLabel = "Not scanned";
+    [ObservableProperty] private string _bepInExHooksLabel = "-";
+    [ObservableProperty] private string _selectedLogTitle = "BepInEx LogOutput.log";
+    [ObservableProperty] private string _logViewerText = "Select a plugin log or click View LogOutput.log.";
+
+    // Graphics & Data tab
+    [ObservableProperty] private string _graphicsSummary = "-";
+    [ObservableProperty] private string _editorSummary = "-";
+    [ObservableProperty] private bool _isMeasuringSizes;
+
+    // Diagnostics tab
+    [ObservableProperty] private string _diagnosticReportText = "";
+
+    public MainWindowViewModel()
+    {
+        _backupService = new BackupService(_processGuard);
+        _realNamesService = new RealNamesFixService(_processGuard, _backupService);
+        _bepInExService = new BepInExService(_processGuard);
+        _editorService = new EditorDataService(_processGuard);
+    }
+
+    public bool IsOverviewTab => SelectedTabIndex == 0;
+    public bool IsPatchGuardTab => SelectedTabIndex == 1;
+    public bool IsPluginsTab => SelectedTabIndex == 2;
+    public bool IsGraphicsTab => SelectedTabIndex == 3;
+    public bool IsDiagnosticsTab => SelectedTabIndex == 4;
+
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsOverviewTab));
+        OnPropertyChanged(nameof(IsPatchGuardTab));
+        OnPropertyChanged(nameof(IsPluginsTab));
+        OnPropertyChanged(nameof(IsGraphicsTab));
+        OnPropertyChanged(nameof(IsDiagnosticsTab));
+    }
+
+    [RelayCommand]
+    private void SelectTab(string indexText)
+    {
+        if (int.TryParse(indexText, out var idx))
+            SelectedTabIndex = idx;
+    }
+
+    public async Task InitializeAsync()
+    {
+        await RefreshAllAsync();
+    }
+
+    partial void OnSelectedInstallationChanged(GameInstallation? value)
+    {
+        if (value is null || IsBusy || ReferenceEquals(value, _install))
+            return;
+
+        _install = value;
+        _ = ScanCurrentInstallAsync();
+    }
+
+    public async Task SetManualInstallPathAsync(string folderPath)
+    {
+        var found = _discovery.InspectPath(folderPath, Storefront.Manual);
+        if (found is null)
+        {
+            StatusMessage = "Selected folder does not contain an FM27 database (shared/data/database/db).";
+            return;
+        }
+
+        _install = found;
+        await ScanCurrentInstallAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAllAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        StatusMessage = "Scanning FM27 installation...";
+        try
+        {
+            UpdateProcessStatus();
+
+            if (_install is null)
+            {
+                var found = await Task.Run(() => _discovery.DiscoverAll());
+                Installations.Clear();
+                foreach (var item in found)
+                    Installations.Add(item);
+                HasMultipleInstalls = Installations.Count > 1;
+                _install = found.FirstOrDefault();
+                SelectedInstallation = _install;
+            }
+            else
+            {
+                _install = _discovery.InspectPath(_install.DisplayPath, _install.Storefront) ?? _install;
+            }
+
+            if (_install is null)
+            {
+                HasInstall = false;
+                StorefrontLabel = "Not found";
+                InstallPath = "Click Browse... to locate your FM27 folder";
+                StatusMessage = "FM27 installation not found automatically. Use Browse... above.";
+                return;
+            }
+
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Scan error: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task ScanCurrentInstallAsync()
+    {
+        if (_install is null) return;
+
+        var install = _install;
+        HasInstall = true;
+        StorefrontLabel = install.StorefrontLabel;
+        InstallPath = install.ResolvedPath;
+        VersionLabel = install.DetectedVersionLabel;
+        WritabilityLabel = install.IsWritable ? "Writable" : install.IsLockedWindowsApps ? "Locked WindowsApps" : "Read-only";
+        DbVersionsLabel = string.Join(", ", install.DatabaseVersions);
+
+        var (state, fp, drift, rn, bep, packs, leftovers, editors, manifest) = await Task.Run(async () =>
+        {
+            var st = await _stateStore.GetOrCreateInstallStateAsync(install);
+            var f = await _fingerprintService.CaptureAsync(install);
+            var d = _fingerprintService.EvaluateDrift(install, f, st.LastKnownFingerprint);
+            var r = _realNamesService.InspectStatus(install);
+            var b = _bepInExService.Inspect(install);
+            var p = _graphicsService.ScanPacks(install);
+            var l = _graphicsService.FindLeftoverGraphicsFolders(install);
+            var e = _editorService.Scan(install);
+            var m = await _backupService.LoadManifestAsync(install);
+            return (st, f, d, r, b, p, l, e, m);
+        });
+
+        _installState = state;
+        _currentFingerprint = fp;
+        _driftReport = drift;
+        _realNamesStatus = rn;
+        _bepInExStatus = bep;
+        _rawPacks = packs;
+        _leftovers = leftovers;
+        _rawEditors = editors;
+
+        var issues = new List<DiagnosticIssue>();
+        if (install.IsLockedWindowsApps)
+        {
+            issues.Add(new DiagnosticIssue
+            {
+                Severity = IssueSeverity.Error,
+                Code = "INSTALL_LOCKED_WINDOWSAPPS",
+                Title = "Xbox Game Pass folder is locked (WindowsApps)",
+                Detail = "Windows blocks direct writes inside C:\\Program Files\\WindowsApps.",
+                FixHint = "In the Xbox App, open Football Manager 27 > Manage > Files > Enable advanced management features."
+            });
+        }
+        if (drift.NeedsReapply)
+        {
+            issues.Add(new DiagnosticIssue
+            {
+                Severity = drift.GameBinaryChanged ? IssueSeverity.Error : IssueSeverity.Warning,
+                Code = "PATCH_DRIFT_DETECTED",
+                Title = "Patch drift detected",
+                Detail = drift.Summary,
+                FixHint = "Open Patch Guard to re-apply your Real Names Fix and check BepInEx plugin logs."
+            });
+        }
+        issues.AddRange(bep.Issues);
+        issues.AddRange(_graphicsService.CollectIssues(packs, leftovers));
+        issues.AddRange(_editorService.CollectIssues(editors));
+
+        _allIssues = issues.OrderByDescending(i => i.Severity).ToArray();
+
+        // Populate Patch Guard view
+        DriftSummary = drift.Summary;
+        DriftColor = drift.GameBinaryChanged ? "#F85149" : drift.NeedsReapply ? "#D29922" : "#2EA043";
+        DriftBg = drift.GameBinaryChanged ? "#321617" : drift.NeedsReapply ? "#2E220D" : "#132A1C";
+        RealNamesSummary = rn.Summary;
+        FmExeHashText = fp.FmExeHash ?? "(not found)";
+        GameAssemblyHashText = fp.GameAssemblyHash ?? "(not found)";
+        PortraitsHashText = fp.PortraitsBundleHash ?? "(not found)";
+
+        HasBackup = manifest is not null;
+        BackupSummary = manifest is not null
+            ? $"Verified backup: {manifest.Entries.Count} files ({manifest.CreatedUtc.LocalDateTime:yyyy-MM-dd HH:mm})" + (manifest.IncludesPortraitsBundle ? " + portraits" : "")
+            : "No vanilla backup created yet";
+
+        RegisteredRealNamesPath = string.IsNullOrEmpty(state.RegisteredRealNamesSource)
+            ? "None registered (choose a Real Names Fix ZIP or folder)"
+            : state.RegisteredRealNamesSource;
+        CanReapplyRealNames = !string.IsNullOrEmpty(state.RegisteredRealNamesSource)
+                              && (File.Exists(state.RegisteredRealNamesSource) || Directory.Exists(state.RegisteredRealNamesSource));
+
+        // Populate BepInEx view
+        BepInExKindLabel = bep.KindLabel;
+        BepInExHooksLabel = $"winhttp.dll: {(bep.HasWinhttpDll ? "OK" : "missing")}  |  version.dll: {(bep.HasVersionDll ? "PRESENT (conflict)" : "absent")}  |  doorstop_config.ini: {(bep.HasDoorstopConfig ? "OK" : "missing")}";
+        Plugins.Clear();
+        foreach (var p in bep.Plugins)
+            Plugins.Add(new PluginRowViewModel(p));
+
+        // Populate Graphics & Editor Data view
+        GraphicsPacks.Clear();
+        foreach (var g in packs)
+            GraphicsPacks.Add(new GraphicsPackRowViewModel(g));
+        GraphicsSummary = $"{packs.Count} pack(s), {packs.Count(p => p.IsHealthy)} healthy";
+
+        EditorFiles.Clear();
+        foreach (var e in editors)
+            EditorFiles.Add(new EditorDataRowViewModel(e));
+        EditorSummary = $"{editors.Count(e => e.IsEnabled)} enabled / {editors.Count} total .fmf file(s)";
+
+        // Populate Issues & Diagnostics
+        Issues.Clear();
+        foreach (var issue in _allIssues)
+            Issues.Add(new IssueRowViewModel(issue));
+
+        DiagnosticReportText = _exporter.BuildSanitizedReport(install, fp, drift, rn, bep, packs, editors, _allIssues);
+
+        // Overview KPIs
+        KpiPatchStatus = drift.NeedsReapply ? "Drift" : "Clean";
+        KpiPatchColor = drift.GameBinaryChanged ? "#F85149" : drift.NeedsReapply ? "#D29922" : "#2EA043";
+        KpiPatchSub = rn.IsApplied ? "Real Names active" : $"{rn.RemainingLicensingFileCount} licensing files";
+
+        var enabledPlugins = bep.Plugins.Count(p => p.IsEnabled);
+        KpiPluginCount = $"{enabledPlugins} / {bep.Plugins.Count}";
+        KpiPluginSub = bep.KindLabel;
+
+        KpiGraphicsCount = packs.Count.ToString();
+        KpiGraphicsSub = $"{editors.Count(e => e.IsEnabled)} editor .fmf active";
+
+        var errors = _allIssues.Count(i => i.Severity == IssueSeverity.Error);
+        var warnings = _allIssues.Count(i => i.Severity == IssueSeverity.Warning);
+        KpiIssueCount = (errors + warnings).ToString();
+        KpiIssueSub = errors > 0 ? $"{errors} error, {warnings} warning" : warnings > 0 ? $"{warnings} warning(s)" : "All checks clean";
+
+        StatusMessage = $"Scanned {install.StorefrontLabel} install ({install.DetectedVersionLabel}).";
+    }
+
+    [RelayCommand]
+    private async Task SaveBaselineAsync()
+    {
+        if (_install is null || _currentFingerprint is null || _installState is null) return;
+        try
+        {
+            var updated = _installState with { LastKnownFingerprint = _currentFingerprint };
+            await _stateStore.UpdateInstallStateAsync(updated);
+            _installState = updated;
+            StatusMessage = "Saved current build fingerprint as baseline.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Failed to save baseline: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CreateBackupAsync()
+    {
+        if (_install is null || IsBusy) return;
+        IsBusy = true;
+        StatusMessage = "Creating SHA-256 verified backup...";
+        try
+        {
+            var manifest = await _backupService.CreateVanillaBackupAsync(_install, IncludePortraitsInBackup);
+            if (_installState is not null)
+            {
+                await _stateStore.UpdateInstallStateAsync(_installState with
+                {
+                    VanillaBackupPath = _backupService.GetBackupDirectory(_install)
+                });
+            }
+            StatusMessage = $"Backup created: {manifest.Entries.Count} files verified.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Backup failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RestoreBackupAsync()
+    {
+        if (_install is null || IsBusy) return;
+        IsBusy = true;
+        StatusMessage = "Restoring files from verified backup...";
+        try
+        {
+            var count = await _backupService.RestoreBackupAsync(_install);
+            StatusMessage = $"Restored {count} verified file(s) from backup.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Restore failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task ApplyRealNamesSourceAsync(string sourcePath)
+    {
+        if (_install is null || IsBusy) return;
+        IsBusy = true;
+        StatusMessage = "Applying Real Names Fix...";
+        try
+        {
+            var (deleted, copied, layout) = await _realNamesService.ApplyAsync(_install, sourcePath);
+            if (_installState is not null)
+            {
+                await _stateStore.UpdateInstallStateAsync(_installState with
+                {
+                    RegisteredRealNamesSource = sourcePath,
+                    LastAppliedUtc = DateTimeOffset.UtcNow,
+                    LastKnownFingerprint = await _fingerprintService.CaptureAsync(_install)
+                });
+            }
+            StatusMessage = $"Applied Real Names Fix ({layout}): deleted {deleted}, copied {copied}.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Real Names Fix failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReapplyRealNamesAsync()
+    {
+        if (_installState?.RegisteredRealNamesSource is { } src && (File.Exists(src) || Directory.Exists(src)))
+            await ApplyRealNamesSourceAsync(src);
+        else
+            StatusMessage = "Register a Real Names Fix ZIP first.";
+    }
+
+    [RelayCommand]
+    private async Task TogglePluginAsync(PluginRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy) return;
+        try
+        {
+            var target = !row.IsEnabled;
+            _bepInExService.SetPluginEnabled(_install, row.Model, target);
+            StatusMessage = $"{row.Name} {(target ? "enabled" : "disabled")}.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not toggle {row.Name}: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ViewBepInExLog()
+    {
+        if (_bepInExStatus is null) return;
+        SelectedLogTitle = "BepInEx LogOutput.log";
+        LogViewerText = _bepInExService.ReadLogTail(_bepInExStatus.LogOutputPath, 160);
+    }
+
+    [RelayCommand]
+    private void ViewPluginLog(PluginRowViewModel? row)
+    {
+        if (row?.Model.PluginLogPath is not { } path) return;
+        SelectedLogTitle = $"{row.Name} Log";
+        LogViewerText = _bepInExService.ReadLogTail(path, 160);
+    }
+
+    [RelayCommand]
+    private async Task MeasureGraphicsSizesAsync()
+    {
+        if (IsMeasuringSizes || GraphicsPacks.Count == 0) return;
+        _measureCts?.Cancel();
+        _measureCts = new CancellationTokenSource();
+        var ct = _measureCts.Token;
+
+        IsMeasuringSizes = true;
+        StatusMessage = "Measuring graphics pack sizes in background...";
+        try
+        {
+            foreach (var row in GraphicsPacks.ToArray())
+            {
+                ct.ThrowIfCancellationRequested();
+                row.SizeText = "Measuring...";
+                var (files, bytes) = await _graphicsService.MeasurePackAsync(row.Model.FullPath, ct);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    row.SizeText = $"{FileOperations.FormatBytes(bytes)} ({files:N0} files)";
+                });
+            }
+            StatusMessage = "Finished measuring graphics pack sizes.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Size measurement cancelled.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Size measurement failed: {ex.Message}";
+        }
+        finally
+        {
+            IsMeasuringSizes = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleEditorFileAsync(EditorDataRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy) return;
+        try
+        {
+            var target = !row.Model.IsEnabled;
+            _editorService.SetEnabled(_install, row.Model, target);
+            StatusMessage = $"{row.FileName} {(target ? "enabled" : "disabled")}.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not toggle {row.FileName}: {ex.Message}";
+        }
+    }
+
+    private void UpdateProcessStatus()
+    {
+        IsGameRunning = _processGuard.IsGameRunning(out var pids);
+        GameProcessLabel = IsGameRunning ? $"FM27 Running (PID {pids[0]})" : "FM27 Closed";
+        GameProcessColor = IsGameRunning ? "#D29922" : "#2EA043";
+    }
+}

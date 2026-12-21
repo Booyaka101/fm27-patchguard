@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>FM27PatchGuard.Core</RootNamespace>
+    <AssemblyName>FM27PatchGuard.Core</AssemblyName>
+    <Version>0.1.0</Version>
+    <Authors>Christo Bosch</Authors>
+    <Company>Booyaka101</Company>
+    <Copyright>Copyright (c) 2026 Christo Bosch</Copyright>
+  </PropertyGroup>
+</Project>
