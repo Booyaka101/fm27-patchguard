@@ -19,6 +19,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly GraphicsDoctorService _graphicsService = new();
     private readonly EditorDataService _editorService;
     private readonly DiagnosticsExporter _exporter = new();
+    private readonly ModPackageInspector _inspector = new();
+    private readonly ModInstallerService _installer;
 
     private GameInstallation? _install;
     private PatchGuardInstallState? _installState;
@@ -37,6 +39,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<GraphicsPackRowViewModel> GraphicsPacks { get; } = [];
     public ObservableCollection<EditorDataRowViewModel> EditorFiles { get; } = [];
     public ObservableCollection<IssueRowViewModel> Issues { get; } = [];
+    public ObservableCollection<InstalledModRowViewModel> InstalledMods { get; } = [];
+    public ObservableCollection<ModSubChoice> PreviewChoices { get; } = [];
 
     [ObservableProperty] private GameInstallation? _selectedInstallation;
     [ObservableProperty] private bool _hasMultipleInstalls;
@@ -90,6 +94,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _graphicsSummary = "-";
     [ObservableProperty] private string _editorSummary = "-";
     [ObservableProperty] private bool _isMeasuringSizes;
+    [ObservableProperty] private string _editorSearchText = "";
+
+    // Install Mods tab
+    [ObservableProperty] private ModInstallPreview? _pendingPreview;
+    [ObservableProperty] private bool _hasPendingPreview;
+    [ObservableProperty] private ModSubChoice? _selectedPreviewChoice;
+    [ObservableProperty] private bool _hasPreviewChoices;
+    [ObservableProperty] private string _previewWarningsText = "";
+    [ObservableProperty] private bool _hasPreviewWarnings;
 
     // Diagnostics tab
     [ObservableProperty] private string _diagnosticReportText = "";
@@ -100,21 +113,38 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _realNamesService = new RealNamesFixService(_processGuard, _backupService);
         _bepInExService = new BepInExService(_processGuard);
         _editorService = new EditorDataService(_processGuard);
+        _installer = new ModInstallerService(_processGuard, _inspector, _realNamesService, _stateStore);
     }
 
     public bool IsOverviewTab => SelectedTabIndex == 0;
-    public bool IsPatchGuardTab => SelectedTabIndex == 1;
-    public bool IsPluginsTab => SelectedTabIndex == 2;
-    public bool IsGraphicsTab => SelectedTabIndex == 3;
-    public bool IsDiagnosticsTab => SelectedTabIndex == 4;
+    public bool IsInstallModsTab => SelectedTabIndex == 1;
+    public bool IsPatchGuardTab => SelectedTabIndex == 2;
+    public bool IsPluginsTab => SelectedTabIndex == 3;
+    public bool IsGraphicsTab => SelectedTabIndex == 4;
+    public bool IsDiagnosticsTab => SelectedTabIndex == 5;
 
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsOverviewTab));
+        OnPropertyChanged(nameof(IsInstallModsTab));
         OnPropertyChanged(nameof(IsPatchGuardTab));
         OnPropertyChanged(nameof(IsPluginsTab));
         OnPropertyChanged(nameof(IsGraphicsTab));
         OnPropertyChanged(nameof(IsDiagnosticsTab));
+    }
+
+    partial void OnEditorSearchTextChanged(string value)
+    {
+        ApplyEditorFilter();
+    }
+
+    partial void OnSelectedPreviewChoiceChanged(ModSubChoice? value)
+    {
+        if (value is null || PendingPreview is null || IsBusy)
+            return;
+        if (string.Equals(value.Id, PendingPreview.SelectedSubChoiceId, StringComparison.OrdinalIgnoreCase))
+            return;
+        _ = InspectModSourceAsync(PendingPreview.SourcePath, value.Id);
     }
 
     [RelayCommand]
@@ -294,10 +324,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             GraphicsPacks.Add(new GraphicsPackRowViewModel(g));
         GraphicsSummary = $"{packs.Count} pack(s), {packs.Count(p => p.IsHealthy)} healthy";
 
-        EditorFiles.Clear();
-        foreach (var e in editors)
-            EditorFiles.Add(new EditorDataRowViewModel(e));
-        EditorSummary = $"{editors.Count(e => e.IsEnabled)} enabled / {editors.Count} total .fmf file(s)";
+        ApplyEditorFilter();
+
+        InstalledMods.Clear();
+        foreach (var mod in state.InstalledMods.OrderByDescending(m => m.InstalledUtc))
+            InstalledMods.Add(new InstalledModRowViewModel(mod));
 
         // Populate Issues & Diagnostics
         Issues.Clear();
@@ -520,6 +551,152 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             StatusMessage = $"Could not toggle {row.FileName}: {ex.Message}";
         }
+    }
+
+    public async Task InspectModSourceAsync(string sourcePath, string? subChoiceId = null)
+    {
+        if (_install is null)
+        {
+            StatusMessage = "Select an FM27 installation before installing mods.";
+            return;
+        }
+
+        IsBusy = true;
+        SelectedTabIndex = 1; // Switch to Install Mods tab
+        StatusMessage = $"Inspecting {Path.GetFileName(sourcePath)}...";
+        try
+        {
+            var preview = await _inspector.InspectAsync(_install, sourcePath, subChoiceId);
+            PendingPreview = preview;
+            HasPendingPreview = true;
+
+            PreviewChoices.Clear();
+            foreach (var c in preview.SubChoices)
+                PreviewChoices.Add(c);
+            HasPreviewChoices = PreviewChoices.Count > 1;
+            SelectedPreviewChoice = preview.SubChoices.FirstOrDefault(c => c.Id == preview.SelectedSubChoiceId)
+                                    ?? preview.SubChoices.FirstOrDefault();
+
+            HasPreviewWarnings = preview.Warnings.Count > 0;
+            PreviewWarningsText = string.Join(Environment.NewLine, preview.Warnings);
+            StatusMessage = preview.CanInstall
+                ? $"Ready to install: {preview.KindLabel}."
+                : $"Cannot install: {preview.Summary}";
+        }
+        catch (Exception ex)
+        {
+            HasPendingPreview = false;
+            PendingPreview = null;
+            StatusMessage = $"Inspection failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ConfirmInstallPendingAsync()
+    {
+        if (_install is null || PendingPreview is null || IsBusy)
+            return;
+
+        IsBusy = true;
+        StatusMessage = $"Installing {PendingPreview.PackageName}...";
+        try
+        {
+            var record = await _installer.InstallAsync(_install, PendingPreview);
+            ClearPendingPreview();
+            StatusMessage = $"Installed {record.Name} ({record.KindLabel}).";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Install failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearPendingPreview()
+    {
+        PendingPreview = null;
+        HasPendingPreview = false;
+        HasPreviewChoices = false;
+        PreviewChoices.Clear();
+        HasPreviewWarnings = false;
+        PreviewWarningsText = "";
+    }
+
+    [RelayCommand]
+    private async Task UninstallModAsync(InstalledModRowViewModel? row)
+    {
+        if (_install is null || row is null || IsBusy)
+            return;
+
+        IsBusy = true;
+        StatusMessage = $"Uninstalling {row.Name}...";
+        try
+        {
+            await _installer.UninstallAsync(_install, row.Model);
+            StatusMessage = $"Uninstalled {row.Name}.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Uninstall failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SetAllEditorFilesEnabledAsync(string enabledText)
+    {
+        if (_install is null || IsBusy || !bool.TryParse(enabledText, out var enabled))
+            return;
+
+        IsBusy = true;
+        try
+        {
+            int changed = 0;
+            foreach (var file in _rawEditors.Where(f => f.IsEnabled != enabled))
+            {
+                _editorService.SetEnabled(_install, file, enabled);
+                changed++;
+            }
+            StatusMessage = $"{(enabled ? "Enabled" : "Disabled")} {changed} .fmf file(s).";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Bulk toggle failed: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void ApplyEditorFilter()
+    {
+        var query = (EditorSearchText ?? "").Trim();
+        var filtered = string.IsNullOrEmpty(query)
+            ? _rawEditors
+            : _rawEditors.Where(e => e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        EditorFiles.Clear();
+        foreach (var e in filtered)
+            EditorFiles.Add(new EditorDataRowViewModel(e));
+
+        EditorSummary = string.IsNullOrEmpty(query)
+            ? $"{_rawEditors.Count(e => e.IsEnabled)} enabled / {_rawEditors.Count} total .fmf file(s)"
+            : $"Showing {filtered.Count} of {_rawEditors.Count} .fmf file(s) ({_rawEditors.Count(e => e.IsEnabled)} enabled)";
     }
 
     private void UpdateProcessStatus()

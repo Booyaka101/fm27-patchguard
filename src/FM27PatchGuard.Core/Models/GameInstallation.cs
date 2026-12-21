@@ -28,4 +28,6 @@ public sealed record GameInstallation
         Storefront.XboxGamePass => "Xbox Game Pass",
         _ => "Manual"
     };
+
+    public string DisplayLabel => $"{StorefrontLabel} ({Path.GetFileName(ResolvedPath)})";
 }

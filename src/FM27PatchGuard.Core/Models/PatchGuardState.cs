@@ -17,6 +17,7 @@ public sealed record PatchGuardInstallState
     public string? VanillaBackupPath { get; init; }
     public string? RegisteredRealNamesSource { get; init; }
     public DateTimeOffset? LastAppliedUtc { get; init; }
+    public List<InstalledModRecord> InstalledMods { get; init; } = [];
 }
 
 public sealed record PatchGuardState

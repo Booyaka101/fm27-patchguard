@@ -1,12 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:FM27PatchGuard.App.ViewModels"
+        xmlns:models="using:FM27PatchGuard.Core.Models"
         x:Class="FM27PatchGuard.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="FM27 PatchGuard"
-        Width="1180" Height="740"
-        MinWidth="960" MinHeight="620"
-        WindowStartupLocation="CenterScreen">
+        Width="1200" Height="760"
+        MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True">
 
   <Grid ColumnDefinitions="220,*" RowDefinitions="*,36">
 
@@ -34,17 +36,20 @@
           <Button Classes="nav" Classes.active="{Binding IsOverviewTab}"
                   Command="{Binding SelectTabCommand}" CommandParameter="0"
                   Content="Overview"/>
-          <Button Classes="nav" Classes.active="{Binding IsPatchGuardTab}"
+          <Button Classes="nav" Classes.active="{Binding IsInstallModsTab}"
                   Command="{Binding SelectTabCommand}" CommandParameter="1"
+                  Content="Install Mods"/>
+          <Button Classes="nav" Classes.active="{Binding IsPatchGuardTab}"
+                  Command="{Binding SelectTabCommand}" CommandParameter="2"
                   Content="Patch Guard"/>
           <Button Classes="nav" Classes.active="{Binding IsPluginsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="2"
+                  Command="{Binding SelectTabCommand}" CommandParameter="3"
                   Content="BepInEx Plugins"/>
           <Button Classes="nav" Classes.active="{Binding IsGraphicsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="3"
+                  Command="{Binding SelectTabCommand}" CommandParameter="4"
                   Content="Graphics &amp; Data"/>
           <Button Classes="nav" Classes.active="{Binding IsDiagnosticsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="4"
+                  Command="{Binding SelectTabCommand}" CommandParameter="5"
                   Content="Diagnostics"/>
         </StackPanel>
 
@@ -91,16 +96,17 @@
             <ComboBox ItemsSource="{Binding Installations}"
                       SelectedItem="{Binding SelectedInstallation}"
                       IsVisible="{Binding HasMultipleInstalls}"
-                      MinWidth="170"
+                      MinWidth="215"
                       Background="{StaticResource BgElevated}"
                       BorderBrush="{StaticResource BorderSubtle}">
               <ComboBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding StorefrontLabel}"/>
+                <DataTemplate x:DataType="models:GameInstallation">
+                  <TextBlock Text="{Binding DisplayLabel}"/>
                 </DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
             <Button Classes="secondary" Content="Browse..." Click="OnBrowseInstallClick"/>
+            <Button Classes="primary" Content="Install Mod..." Click="OnInstallModFileClick"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -118,7 +124,7 @@
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Classes="secondary" Content="Backup Vanilla" Command="{Binding CreateBackupCommand}"/>
-                <Button Classes="primary" Content="Copy Support Bundle" Click="OnCopyReportClick"/>
+                <Button Classes="secondary" Content="Copy Support Bundle" Click="OnCopyReportClick"/>
               </StackPanel>
             </Grid>
 
@@ -193,7 +199,109 @@
             </Border>
           </StackPanel>
 
-          <!-- 1: PATCH GUARD -->
+          <!-- 1: INSTALL MODS -->
+          <StackPanel IsVisible="{Binding IsInstallModsTab}" Spacing="18">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="section-title" Text="Install Any Mod or Addon"/>
+              <TextBlock Text="Drop a ZIP, RAR, 7Z, DLL, FMF, bundle, or extracted folder anywhere on this window. PatchGuard inspects and routes it safely."
+                         Foreground="{StaticResource TextSecondary}"/>
+            </StackPanel>
+
+            <!-- Drop Zone -->
+            <Border CornerRadius="10" Padding="28,22"
+                    Background="#111923"
+                    BorderBrush="{StaticResource AccentGold}"
+                    BorderThickness="1">
+              <StackPanel HorizontalAlignment="Center" Spacing="10">
+                <TextBlock Text="Drop any FM27 mod archive or folder here" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Supports BepInEx 6 loader &amp; plugins, Real Names Fix, Skins, Graphics packs, .fmf Editor Data/Tactics, simatch.fmf, and portraits bundles."
+                           FontSize="12" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,6,0,0">
+                  <Button Classes="primary" Content="Choose Archive / File..." Click="OnInstallModFileClick"/>
+                  <Button Classes="secondary" Content="Choose Extracted Folder..." Click="OnInstallModFolderClick"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Preview Card -->
+            <Border Classes="card" IsVisible="{Binding HasPendingPreview}" BorderBrush="{StaticResource AccentGold}">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="3">
+                    <TextBlock Classes="card-label" Text="INSTALL PREVIEW"/>
+                    <TextBlock Text="{Binding PendingPreview.PackageName}" FontSize="16" FontWeight="Bold"/>
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Background="{StaticResource AccentGoldSoft}">
+                    <TextBlock Text="{Binding PendingPreview.KindLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentGold}"/>
+                  </Border>
+                </Grid>
+
+                <TextBlock Text="{Binding PendingPreview.Summary}" TextWrapping="Wrap"/>
+
+                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="Destination" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
+                  <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" Text="{Binding PendingPreview.TargetDirectory}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="Files to install" Foreground="{StaticResource TextSecondary}"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding PendingPreview.FileCount}"/>
+                </Grid>
+
+                <StackPanel Spacing="4" IsVisible="{Binding HasPreviewChoices}">
+                  <TextBlock Classes="card-label" Text="SELECT PRESET / TARGET"/>
+                  <ComboBox ItemsSource="{Binding PreviewChoices}" SelectedItem="{Binding SelectedPreviewChoice}" MinWidth="280">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="models:ModSubChoice">
+                        <TextBlock Text="{Binding Label}"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <Border CornerRadius="6" Padding="10,8" Background="{StaticResource StatusWarnSoft}"
+                        BorderBrush="{StaticResource StatusWarn}" BorderThickness="1"
+                        IsVisible="{Binding HasPreviewWarnings}">
+                  <TextBlock Text="{Binding PreviewWarningsText}" FontSize="12" Foreground="#F2CC60" TextWrapping="Wrap"/>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Classes="secondary" Content="Cancel" Command="{Binding ClearPendingPreviewCommand}"/>
+                  <Button Classes="primary" Content="Confirm Install"
+                          Command="{Binding ConfirmInstallPendingCommand}"
+                          IsEnabled="{Binding PendingPreview.CanInstall}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Installed Mods Ledger -->
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="card-label" Text="MODS INSTALLED BY PATCHGUARD"/>
+                <ItemsControl ItemsSource="{Binding InstalledMods}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:InstalledModRowViewModel">
+                      <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,8"
+                              BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                        <Grid ColumnDefinitions="*,140,90,Auto">
+                          <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding TargetPath}" Classes="mono" FontSize="11" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Text="{Binding KindLabel}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding FilesText}" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                          <Button Grid.Column="3" Classes="secondary" Content="Uninstall"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UninstallModCommand}"
+                                  CommandParameter="{Binding}"/>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="No mods installed through PatchGuard yet. Existing mods remain visible in Patch Guard, BepInEx Plugins, and Graphics &amp; Data."
+                           IsVisible="{Binding !InstalledMods.Count}" FontSize="12" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- 2: PATCH GUARD -->
           <StackPanel IsVisible="{Binding IsPatchGuardTab}" Spacing="18">
             <StackPanel Spacing="2">
               <TextBlock Classes="section-title" Text="Patch Guard"/>
@@ -364,8 +472,13 @@
             <Border Classes="card">
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="card-label" Text="EDITOR DATA (.FMF)"/>
-                  <TextBlock Grid.Column="1" Text="{Binding EditorSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                  <TextBlock Classes="card-label" Text="EDITOR DATA (.FMF)" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding EditorSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,4">
+                  <TextBox Grid.Column="0" Text="{Binding EditorSearchText}" Watermark="Filter .fmf files (e.g. England, Germany, Realism)..." Margin="0,0,8,0"/>
+                  <Button Grid.Column="1" Classes="secondary" Content="Enable All" Command="{Binding SetAllEditorFilesEnabledCommand}" CommandParameter="true" Margin="0,0,6,0"/>
+                  <Button Grid.Column="2" Classes="secondary" Content="Disable All" Command="{Binding SetAllEditorFilesEnabledCommand}" CommandParameter="false"/>
                 </Grid>
                 <ItemsControl ItemsSource="{Binding EditorFiles}">
                   <ItemsControl.ItemTemplate>

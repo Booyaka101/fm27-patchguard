@@ -113,3 +113,19 @@ public sealed class IssueRowViewModel
         Model = model;
     }
 }
+
+public sealed class InstalledModRowViewModel
+{
+    public InstalledModRecord Model { get; }
+    public string Name => Model.Name;
+    public string KindLabel => Model.KindLabel;
+    public string TargetPath => Model.TargetPath;
+    public string FilesText => Model.InstalledFiles.Count > 0 ? $"{Model.InstalledFiles.Count} file(s)" : "Managed";
+    public string InstalledAt => Model.InstalledUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+    public bool ReapplyAfterPatch => Model.ReapplyAfterPatch;
+
+    public InstalledModRowViewModel(InstalledModRecord model)
+    {
+        Model = model;
+    }
+}
