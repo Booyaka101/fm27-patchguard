@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FM27PatchGuard.App.ViewModels"
+             x:Class="FM27PatchGuard.App.Views.CatalogView"
+             x:DataType="vm:MainWindowViewModel">
+  <StackPanel Spacing="18">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Classes="section-title" Text="Curated Mod Catalog"/>
+        <TextBlock Text="Verified direct-download FM27 mods from BepInEx CI, GitHub Releases, and official FM Tigrotto links."
+                   Foreground="{StaticResource TextSecondary}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="secondary" Content="Check for Updates"
+                Command="{Binding RefreshCatalogCommand}" IsEnabled="{Binding !IsCatalogLoading}"/>
+        <Button Classes="primary" Content="Install Starter Stack"
+                Command="{Binding InstallStarterStackCommand}" IsEnabled="{Binding !IsDownloading}"/>
+      </StackPanel>
+    </Grid>
+
+    <!-- Download Progress Card -->
+    <Border Classes="card" IsVisible="{Binding IsDownloading}" BorderBrush="{StaticResource AccentGold}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="card-label" Text="DOWNLOAD &amp; INSTALL PROGRESS"/>
+        <TextBlock Text="{Binding DownloadStatusText}" FontWeight="SemiBold"/>
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadPercent}" Height="8"/>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="card-label" Text="AVAILABLE MODS &amp; TOOLS"/>
+          <TextBlock Grid.Column="1" Text="{Binding CatalogSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding CatalogMods}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CatalogModRowViewModel">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="8" Padding="14,12" Margin="0,0,0,10"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,14,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"/>
+                      <Border Classes="pill" Background="{StaticResource AccentGoldSoft}" IsVisible="{Binding IsStarterStack}">
+                        <TextBlock Text="Starter Stack" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentGold}"/>
+                      </Border>
+                      <Border Classes="pill" Background="#142338">
+                        <TextBlock Text="{Binding Category}" FontSize="10" Foreground="#79C0FF"/>
+                      </Border>
+                      <Border Classes="pill" Background="{Binding StateBg}">
+                        <TextBlock Text="{Binding StateText}" FontSize="10" FontWeight="Bold" Foreground="{Binding StateColor}"/>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                      <TextBlock Text="{Binding Author, StringFormat='By {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                      <TextBlock Text="{Binding InstalledVersionText, StringFormat='Installed: {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                      <TextBlock Text="{Binding LatestVersionText, StringFormat='Latest: {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                      <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                    </StackPanel>
+                  </StackPanel>
+
+                  <Button Grid.Column="1" Classes="primary" Content="{Binding ActionLabel}"
+                          VerticalAlignment="Center" MinWidth="126" HorizontalContentAlignment="Center"
+                          IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
+                          CommandParameter="{Binding}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="Click 'Check for Updates' above to load live version numbers and enable one-click downloads."
+                   IsVisible="{Binding !CatalogMods.Count}" FontSize="12" Foreground="{StaticResource TextMuted}"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

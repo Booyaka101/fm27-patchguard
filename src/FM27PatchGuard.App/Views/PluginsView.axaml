@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FM27PatchGuard.App.ViewModels"
+             x:Class="FM27PatchGuard.App.Views.PluginsView"
+             x:DataType="vm:MainWindowViewModel">
+  <StackPanel Spacing="18">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Classes="section-title" Text="BepInEx Plugins &amp; Config"/>
+        <TextBlock Text="Toggle plugins non-destructively via plugins_disabled, tune live plugin configs, and inspect logs."
+                   Foreground="{StaticResource TextSecondary}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="secondary" Content="View LogOutput.log" Command="{Binding ViewBepInExLogCommand}"/>
+    </Grid>
+
+    <Border Classes="card">
+      <StackPanel Spacing="4">
+        <TextBlock Text="{Binding BepInExKindLabel}" FontSize="15" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding BepInExHooksLabel}" Classes="mono" Foreground="{StaticResource TextSecondary}"/>
+      </StackPanel>
+    </Border>
+
+    <!-- Live Plugin Config & Console Toggle -->
+    <Grid ColumnDefinitions="*,*">
+      <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="card-label" Text="FOOT-FREE CA LIVE CONFIG (HOT-RELOAD ~1S)"/>
+          <StackPanel Orientation="Horizontal" Spacing="10" IsEnabled="{Binding FootCaInstalled}">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Mode" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+              <ComboBox ItemsSource="{Binding FootCaModeOptions}" SelectedItem="{Binding FootCaMode}" MinWidth="120"/>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Text="Scope" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+              <ComboBox ItemsSource="{Binding FootCaScopeOptions}" SelectedItem="{Binding FootCaScope}" MinWidth="130"/>
+            </StackPanel>
+            <Button Classes="primary" Content="Apply" VerticalAlignment="Bottom"
+                    Command="{Binding SaveFootCaConfigCommand}"/>
+          </StackPanel>
+          <TextBlock Text="FM27FootCaFree is not installed for this copy of FM27."
+                     IsVisible="{Binding !FootCaInstalled}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Classes="card" Margin="7,0,0,0">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="card-label" Text="BEPINEX CONSOLE WINDOW"/>
+          <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding HasBepInExConfig}">
+            <CheckBox IsChecked="{Binding BepInExConsoleEnabled}" Content="Show console window on launch"/>
+            <Button Classes="secondary" Content="Save" Command="{Binding ApplyBepInExConsoleToggleCommand}"/>
+          </StackPanel>
+          <TextBlock Text="Turn off to hide the extra terminal window when playing normally. Applies next launch."
+                     FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="card-label" Text="INSTALLED PLUGINS"/>
+        <ItemsControl ItemsSource="{Binding Plugins}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PluginRowViewModel">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,8"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                  <StackPanel Grid.Column="0" Spacing="3">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding KindText}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding VersionText}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding LogSummary}" FontSize="11" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Background="{Binding HealthBadgeBg}" Margin="10,0">
+                    <TextBlock Text="{Binding HealthText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding HealthBadgeColor}"/>
+                  </Border>
+                  <Button Grid.Column="2" Classes="secondary" Content="Log" Margin="0,0,8,0"
+                          IsVisible="{Binding HasLog}"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ViewPluginLogCommand}"
+                          CommandParameter="{Binding}"/>
+                  <Button Grid.Column="3" Classes="secondary" Content="{Binding ToggleLabel}" MinWidth="78"
+                          HorizontalContentAlignment="Center"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).TogglePluginCommand}"
+                          CommandParameter="{Binding}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="No plugins found in BepInEx\plugins." IsVisible="{Binding !Plugins.Count}" Foreground="{StaticResource TextMuted}"/>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="card-label" Text="{Binding SelectedLogTitle}"/>
+        <TextBox Text="{Binding LogViewerText}" IsReadOnly="True" AcceptsReturn="True"
+                 FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                 MinHeight="180" MaxHeight="260"
+                 Background="#0D1117" Foreground="#C9D1D9"
+                 BorderBrush="{StaticResource BorderSubtle}"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

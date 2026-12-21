@@ -1,0 +1,192 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FM27PatchGuard.Core.Models;
+using FM27PatchGuard.Core.Services;
+
+namespace FM27PatchGuard.App.ViewModels;
+
+public sealed partial class MainWindowViewModel
+{
+    public ObservableCollection<LeftoverFolderRowViewModel> LeftoverFolders { get; } = [];
+    public ObservableCollection<GraphicsAssetMatchRowViewModel> AssetLookupMatches { get; } = [];
+    public IReadOnlyList<string> FootCaModeOptions => PluginConfigService.ValidFootCaModes;
+    public IReadOnlyList<string> FootCaScopeOptions => PluginConfigService.ValidFootCaScopes;
+    public IReadOnlyList<GraphicsMappingKind> ConfigMappingKinds { get; } = Enum.GetValues<GraphicsMappingKind>();
+
+    // Foot-Free CA live controls
+    [ObservableProperty] private bool _footCaInstalled;
+    [ObservableProperty] private string _footCaMode = "mild";
+    [ObservableProperty] private string _footCaScope = "global";
+
+    // BepInEx Console toggle
+    [ObservableProperty] private bool _hasBepInExConfig;
+    [ObservableProperty] private bool _bepInExConsoleEnabled;
+
+    // Cache cleaner
+    [ObservableProperty] private string _cacheSummary = "Cache not checked yet.";
+
+    // Graphics Power Tools
+    [ObservableProperty] private bool _hasLeftoverFolders;
+    [ObservableProperty] private string _assetLookupUid = "";
+    [ObservableProperty] private string _assetLookupStatus = "Enter a player, club, or competition UID to preview matched PNGs.";
+    [ObservableProperty] private bool _hasAssetMatches;
+    [ObservableProperty] private GraphicsMappingKind _selectedConfigMappingKind = GraphicsMappingKind.PersonPortrait;
+
+    private void RefreshPluginConfigAndCache(GameInstallation install)
+    {
+        var footCfg = _pluginConfigService.ReadFootCaFreeConfig(install);
+        FootCaInstalled = footCfg.IsInstalled;
+        FootCaMode = footCfg.Mode;
+        FootCaScope = footCfg.Scope;
+
+        var consoleCfg = _pluginConfigService.ReadBepInExConsoleConfig(install);
+        HasBepInExConfig = consoleCfg.HasConfigFile;
+        BepInExConsoleEnabled = consoleCfg.IsEnabled;
+
+        var cache = _cacheService.InspectCache();
+        CacheSummary = cache.Exists
+            ? $"{FileOperations.FormatBytes(cache.SizeBytes)} ({cache.FileCount:N0} files)"
+            : "Empty / not created yet";
+    }
+
+    private void RefreshLeftoverFolders(IReadOnlyList<LeftoverGraphicsFolder> leftovers)
+    {
+        LeftoverFolders.Clear();
+        foreach (var l in leftovers)
+            LeftoverFolders.Add(new LeftoverFolderRowViewModel(l));
+        HasLeftoverFolders = LeftoverFolders.Count > 0;
+    }
+
+    [RelayCommand]
+    private void SaveFootCaConfig()
+    {
+        if (_install is null) return;
+        try
+        {
+            var saved = _pluginConfigService.WriteFootCaFreeConfig(_install, FootCaMode, FootCaScope);
+            StatusMessage = $"Saved Foot-Free CA config: mode={saved.Mode}, scope={saved.Scope} (hot-reloads in ~1s).";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not save Foot-Free CA config: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyBepInExConsoleToggle()
+    {
+        if (_install is null || !HasBepInExConfig) return;
+        try
+        {
+            var saved = _pluginConfigService.SetBepInExConsoleEnabled(_install, BepInExConsoleEnabled);
+            StatusMessage = $"BepInEx console window {(saved.IsEnabled ? "enabled" : "hidden")} (applies on next FM27 launch).";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not update BepInEx.cfg: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ClearFm27Cache()
+    {
+        if (_install is null) return;
+        try
+        {
+            var (deleted, freed) = _cacheService.ClearCache();
+            RefreshPluginConfigAndCache(_install);
+            StatusMessage = $"Cleared FM27 cache: deleted {deleted:N0} file(s), freed {FileOperations.FormatBytes(freed)}.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not clear cache: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task FixDoubleNestedPackAsync(GraphicsPackRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy) return;
+        try
+        {
+            _graphicsService.FixDoubleNestedPack(row.Model);
+            StatusMessage = $"Fixed double-nested structure in {row.Name}.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not fix {row.Name}: {ex.Message}";
+        }
+    }
+
+    public async Task GenerateConfigXmlForFolderAsync(string folderPath)
+    {
+        if (_install is null || IsBusy) return;
+        try
+        {
+            var count = _graphicsService.GenerateConfigXml(folderPath, SelectedConfigMappingKind);
+            StatusMessage = $"Generated config.xml with {count} mapping(s) in {Path.GetFileName(folderPath)}.";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"config.xml generation failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task LookupAssetByUidAsync()
+    {
+        if (_install is null || IsBusy) return;
+        var uid = (AssetLookupUid ?? "").Trim();
+        if (string.IsNullOrEmpty(uid) || !uid.All(char.IsDigit))
+        {
+            AssetLookupStatus = "Please enter digits only (for example: 29179241).";
+            return;
+        }
+
+        AssetLookupStatus = $"Searching graphics config.xml files for UID {uid}...";
+        ClearAssetMatches();
+        try
+        {
+            var matches = await _graphicsService.LookupAssetByUidAsync(_install, uid);
+            foreach (var m in matches)
+                AssetLookupMatches.Add(new GraphicsAssetMatchRowViewModel(m));
+
+            HasAssetMatches = AssetLookupMatches.Count > 0;
+            AssetLookupStatus = HasAssetMatches
+                ? $"Found {AssetLookupMatches.Count} image(s) for UID {uid}."
+                : $"No graphics mapping found for UID {uid}.";
+            StatusMessage = AssetLookupStatus;
+        }
+        catch (Exception ex)
+        {
+            AssetLookupStatus = $"UID lookup failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteLeftoverFolderAsync(LeftoverFolderRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy) return;
+        try
+        {
+            _graphicsService.DeleteLeftoverGraphicsFolder(row.Model, _install);
+            StatusMessage = $"Removed old graphics folder for {row.GameName} (saves untouched).";
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Could not remove {row.GameName} graphics: {ex.Message}";
+        }
+    }
+
+    private void ClearAssetMatches()
+    {
+        foreach (var item in AssetLookupMatches)
+            item.Dispose();
+        AssetLookupMatches.Clear();
+        HasAssetMatches = false;
+    }
+}

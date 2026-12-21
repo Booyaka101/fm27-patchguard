@@ -1,0 +1,17 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using FM27PatchGuard.App.ViewModels;
+
+namespace FM27PatchGuard.App.Views;
+
+public partial class PatchGuardView : UserControl
+{
+    public PatchGuardView() => InitializeComponent();
+
+    private async void OnApplyRealNamesZipClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm
+            && await PickerHelper.PickSingleFileAsync(this, "Select Real Names Fix Archive (.zip)", "ZIP Archive", ["*.zip"]) is { } path)
+            await vm.ApplyRealNamesSourceAsync(path);
+    }
+}

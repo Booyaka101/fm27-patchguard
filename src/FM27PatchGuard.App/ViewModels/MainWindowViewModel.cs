@@ -21,6 +21,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly DiagnosticsExporter _exporter = new();
     private readonly ModPackageInspector _inspector = new();
     private readonly ModInstallerService _installer;
+    private readonly ModCatalogService _catalogService = new();
+    private readonly ProfileService _profileService;
+    private readonly GameLauncherService _launcherService = new();
+    private readonly PostPatchRecoveryService _recoveryService;
+    private readonly CrashDoctorService _crashDoctor = new();
+    private readonly PluginConfigService _pluginConfigService = new();
+    private readonly CacheService _cacheService;
+    private readonly AppUpdateService _appUpdateService = new();
 
     private GameInstallation? _install;
     private PatchGuardInstallState? _installState;
@@ -51,6 +59,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private bool _isGameRunning;
     [ObservableProperty] private string _gameProcessLabel = "FM27 Closed";
     [ObservableProperty] private string _gameProcessColor = "#2EA043";
+    [ObservableProperty] private string _appVersionLabel = "v0.2.0  |  MIT License";
+    [ObservableProperty] private string _appUpdateBanner = "";
+    [ObservableProperty] private bool _hasAppUpdate;
 
     [ObservableProperty] private bool _hasInstall;
     [ObservableProperty] private string _storefrontLabel = "No install";
@@ -114,23 +125,35 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _bepInExService = new BepInExService(_processGuard);
         _editorService = new EditorDataService(_processGuard);
         _installer = new ModInstallerService(_processGuard, _inspector, _realNamesService, _stateStore);
+        _profileService = new ProfileService(_processGuard, _bepInExService, _editorService, _stateStore);
+        _recoveryService = new PostPatchRecoveryService(
+            _processGuard, _backupService, _realNamesService, _fingerprintService, _bepInExService, _inspector, _installer, _stateStore);
+        _cacheService = new CacheService(_processGuard);
+
+        var ver = typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.2.0";
+        _appVersionLabel = $"v{ver}  |  MIT License";
     }
 
     public bool IsOverviewTab => SelectedTabIndex == 0;
-    public bool IsInstallModsTab => SelectedTabIndex == 1;
-    public bool IsPatchGuardTab => SelectedTabIndex == 2;
-    public bool IsPluginsTab => SelectedTabIndex == 3;
-    public bool IsGraphicsTab => SelectedTabIndex == 4;
-    public bool IsDiagnosticsTab => SelectedTabIndex == 5;
+    public bool IsCatalogTab => SelectedTabIndex == 1;
+    public bool IsInstallModsTab => SelectedTabIndex == 2;
+    public bool IsPatchGuardTab => SelectedTabIndex == 3;
+    public bool IsPluginsTab => SelectedTabIndex == 4;
+    public bool IsGraphicsTab => SelectedTabIndex == 5;
+    public bool IsDiagnosticsTab => SelectedTabIndex == 6;
 
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsOverviewTab));
+        OnPropertyChanged(nameof(IsCatalogTab));
         OnPropertyChanged(nameof(IsInstallModsTab));
         OnPropertyChanged(nameof(IsPatchGuardTab));
         OnPropertyChanged(nameof(IsPluginsTab));
         OnPropertyChanged(nameof(IsGraphicsTab));
         OnPropertyChanged(nameof(IsDiagnosticsTab));
+
+        if (value == 1 && CatalogMods.Count == 0 && !IsCatalogLoading && _install is not null)
+            _ = RefreshCatalogAsync();
     }
 
     partial void OnEditorSearchTextChanged(string value)
@@ -157,6 +180,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         await RefreshAllAsync();
+        _ = CheckAppUpdateSilentlyAsync();
+    }
+
+    private async Task CheckAppUpdateSilentlyAsync()
+    {
+        var info = await _appUpdateService.CheckForUpdateAsync();
+        if (info.IsUpdateAvailable)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                HasAppUpdate = true;
+                AppUpdateBanner = info.Summary;
+            });
+        }
     }
 
     partial void OnSelectedInstallationChanged(GameInstallation? value)
@@ -282,7 +319,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 Code = "PATCH_DRIFT_DETECTED",
                 Title = "Patch drift detected",
                 Detail = drift.Summary,
-                FixHint = "Open Patch Guard to re-apply your Real Names Fix and check BepInEx plugin logs."
+                FixHint = "Open Patch Guard to run One-Click Post-Patch Recovery."
             });
         }
         issues.AddRange(bep.Issues);
@@ -329,6 +366,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         InstalledMods.Clear();
         foreach (var mod in state.InstalledMods.OrderByDescending(m => m.InstalledUtc))
             InstalledMods.Add(new InstalledModRowViewModel(mod));
+
+        // Populate Phase 2 sections
+        SyncProfilesFromState(state);
+        RefreshRecoveryPlan();
+        RefreshPluginConfigAndCache(install);
+        RefreshLeftoverFolders(leftovers);
+        RunCrashDoctorInternal(install, bep);
 
         // Populate Issues & Diagnostics
         Issues.Clear();
@@ -562,7 +606,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         IsBusy = true;
-        SelectedTabIndex = 1; // Switch to Install Mods tab
+        SelectedTabIndex = 2; // Install Mods tab
         StatusMessage = $"Inspecting {Path.GetFileName(sourcePath)}...";
         try
         {

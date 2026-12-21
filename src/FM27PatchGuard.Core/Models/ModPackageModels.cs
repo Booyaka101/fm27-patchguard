@@ -65,6 +65,9 @@ public sealed record InstalledModRecord
     public List<string> InstalledFiles { get; init; } = [];
     public DateTimeOffset InstalledUtc { get; init; } = DateTimeOffset.UtcNow;
     public bool ReapplyAfterPatch { get; init; }
+    public string? CatalogId { get; init; }
+    public string? Version { get; init; }
+    public string? DownloadSha256 { get; init; }
 
     public string KindLabel => Kind switch
     {

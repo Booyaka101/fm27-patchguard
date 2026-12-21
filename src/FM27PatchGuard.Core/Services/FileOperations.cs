@@ -158,6 +158,39 @@ public static class FileOperations
         }
     }
 
+    public static void WriteTextAtomic(string path, string content, Encoding? encoding = null)
+    {
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
+        var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tempPath, content, encoding ?? new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(tempPath, path, overwrite: true);
+        }
+        catch
+        {
+            TryDeleteFile(tempPath);
+            throw;
+        }
+    }
+
+    public static string[] ReadTailLines(string path, int maxLines)
+    {
+        var lines = new Queue<string>(Math.Max(1, maxLines));
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(fs);
+        while (reader.ReadLine() is { } line)
+        {
+            if (lines.Count == maxLines)
+                lines.Dequeue();
+            lines.Enqueue(line);
+        }
+        return lines.ToArray();
+    }
+
     public static string GetDefaultAppDataDir()
     {
         if (OperatingSystem.IsMacOS())

@@ -30,10 +30,11 @@ public sealed class BackupService
         GameInstallation install,
         bool includePortraitsBundle = false,
         string? backupRootDir = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? explicitTargetDir = null)
     {
         var installId = FileOperations.ComputeInstallId(install.ResolvedPath);
-        var backupDir = GetBackupDirectory(install, backupRootDir);
+        var backupDir = explicitTargetDir ?? GetBackupDirectory(install, backupRootDir);
         Directory.CreateDirectory(backupDir);
 
         var entries = new List<BackupManifestEntry>();

@@ -6,14 +6,14 @@ FM27 updates routinely wipe licensing fixes, restore bundled portrait archives, 
 
 ## Features
 
-- **Universal Mod Installer (Drag & Drop)**: Drop any `.zip`, `.rar`, `.7z` (via 7-Zip), `.dll`, `.fmf`, `.bundle`, or extracted folder onto the window. Automatically classifies and safely installs BepInEx 6 loaders (rejects incompatible BepInEx 5/Mono), single-DLL and multi-preset plugins, Real Names Fix, custom skins (`skin.json` auto-unwrap), graphics packs (protecting larger existing `config.xml` files from partial overwrites), `.fmf` Editor Data / Tactics (skipping legacy `Old FM` folders), and core file mods (`simatch.fmf`, `portraits_assets_all.bundle`, `StreamingAssets` bundles) with automatic backup and one-click uninstall.
-- **Storefront auto-discovery**: Detects Steam (all `libraryfolders.vdf` libraries), Epic Games manifests, Xbox PC Game Pass (resolving multi-hop `WindowsApps` NTFS junction chains to the writable `Content` folder), and macOS Steam/Epic installs while excluding Pre-Game Editor directories. Supports switching between multiple FM27 installs from the top bar.
-- **Patch Drift Guard**: Tracks SHA-256 hashes of `fm.exe`, `GameAssembly.dll`, and `portraits_assets_all.bundle`, detects restored licensing files across every `db\*` directory, and warns when an update requires re-applying your fixes.
-- **Vanilla Backup & Restore**: Captures manifest-verified backups of `db\*\{dbc,edt,lnc}` (and optionally `portraits_assets_all.bundle`) with atomic byte-for-byte restore.
-- **Real Names Fix Installer**: Supports both FM Scout (`FM27 Fix by FMScout.lnc` / `FM27 Club Names by FMScout.lnc` / `FM27 Table Names by FMScout.dbc`) and Sortitoutsi (`dbc`/`edt`/`lnc` directory layout) archives or extracted folders, enforcing a running-process guard and creating a vanilla backup first.
-- **BepInEx 6 Plugin Manager**: Detects BepInEx 6 IL2CPP vs BepInEx 5/Mono, flags duplicate `winhttp.dll` + `version.dll` hooks and known plugin conflicts (`FM27EngineTuner` + `realfootball_native.dll`), parses `LogOutput.log` and plugin logs for health status, and toggles folder or single-DLL plugins non-destructively via `plugins_disabled`.
-- **Graphics & Editor Data Doctor**: Validates `config.xml` files without choking on 500k-file facepacks, catches double-nested packs (`faces\faces`) and OneDrive cloud-only placeholders, computes folder sizes asynchronously on demand, toggles `.fmf` editor files non-destructively, and flags overlapping league/fix packs.
-- **Sanitized Support Bundle**: Exports a Markdown diagnostic report with your home path and username redacted to `<USER>`.
+- **Curated Mod Catalog & Auto-Updater**: Checks live releases for verified free FM27 mods (BepInEx 6 IL2CPP CI, FM27 Engine Tuner, FM27 Foot-Free CA, FM Tigrotto 3D Trophies, Photorealistic Newgen & Staff Faces, Heffem Skin, 3D Stadiums App, Kits Hub), shows version drift badges, streams downloads with SHA-256 verification, and includes one-click Starter Stack install.
+- **Mod Profiles & Launch FM27**: Save named profiles capturing your exact enabled BepInEx plugins, `.fmf` editor data files, and skins, switch between setups (including Vanilla Clean) in one click, and launch FM27 via Steam URI, Xbox Game Pass AppsFolder ID, or Epic launcher URI.
+- **Universal Mod Installer (Drag & Drop)**: Drop any `.zip`, `.rar`, `.7z` (via 7-Zip), `.dll`, `.fmf`, `.bundle`, or extracted folder onto the window. Automatically classifies and safely installs BepInEx 6 loaders (rejects incompatible BepInEx 5/Mono), single-DLL and multi-preset plugins, Real Names Fix, custom skins, graphics packs, `.fmf` Editor Data / Tactics, and core file mods (`simatch.fmf`, `portraits_assets_all.bundle`) with automatic backup and uninstall.
+- **One-Click Post-Patch Recovery**: Detects changed game binaries or restored licensing files, snapshots newly patched vanilla database files, re-applies registered Real Names Fix and tracked core mods, flags unverified or outdated plugins, and optionally disables them until updated.
+- **Crash Doctor**: Correlates Unity `Player.log`, `BepInEx\LogOutput.log`, plugin sidecar logs, and newest `crash dumps\*.dmp` timestamp to pinpoint suspect plugins with plain-English explanations and one-click disable.
+- **Live Plugin Config & Cache Tools**: Edit Foot-Free CA mode (`full`, `mild`, `observe`, `off`) and scope (`global`, `human_club`) live with hot-reload, toggle the BepInEx console window in `BepInEx.cfg` while preserving comments, and safely clear FM27's UI/skin cache.
+- **Graphics Power Tools**: Fix double-nested packs (`pack\pack\*`) in one click, generate valid `config.xml` files for loose numeric-ID PNG folders, look up and preview graphics thumbnails by UID, and safely remove leftover old-FM `graphics` folders without touching `games` saves.
+- **Storefront Auto-Discovery & Sanitized Support Bundle**: Detects Steam, Epic Games, Xbox PC Game Pass (resolving multi-hop `WindowsApps` junction chains), and macOS installs, and exports redacted Markdown diagnostics with home paths replaced by `<USER>`.
 
 ## Build and Test
 
@@ -30,6 +30,10 @@ Run a read-only live check against your installed FM27 without opening the GUI:
 ```bash
 dotnet run --project src/FM27PatchGuard.App -c Release -- --verify-live
 ```
+
+## Releases
+
+GitHub Actions builds self-contained single-file archives for `win-x64` and `osx-arm64` along with `SHA256SUMS.txt` on every `v*` tag. The app checks GitHub Releases silently on startup and surfaces a status-bar badge when a newer version is available.
 
 ## Supported Paths
 

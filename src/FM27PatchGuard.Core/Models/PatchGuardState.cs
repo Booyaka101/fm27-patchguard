@@ -18,6 +18,8 @@ public sealed record PatchGuardInstallState
     public string? RegisteredRealNamesSource { get; init; }
     public DateTimeOffset? LastAppliedUtc { get; init; }
     public List<InstalledModRecord> InstalledMods { get; init; } = [];
+    public List<ModProfile> Profiles { get; init; } = [];
+    public string? ActiveProfileName { get; init; }
 }
 
 public sealed record PatchGuardState

@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FM27PatchGuard.Core.Models;
 using FM27PatchGuard.Core.Services;
@@ -58,6 +59,7 @@ public sealed partial class GraphicsPackRowViewModel : ObservableObject
 
     public string StatusColor => Model.IsHealthy ? "#2EA043" : Model.InvalidXmlFiles.Count > 0 ? "#F85149" : "#D29922";
     public string StatusBg => Model.IsHealthy ? "#132A1C" : Model.InvalidXmlFiles.Count > 0 ? "#321617" : "#2E220D";
+    public bool CanFixDoubleNest => Model.IsDoubleNested;
 
     [ObservableProperty]
     private string _sizeText = "Click Measure";
@@ -127,5 +129,144 @@ public sealed class InstalledModRowViewModel
     public InstalledModRowViewModel(InstalledModRecord model)
     {
         Model = model;
+    }
+}
+
+public sealed class CatalogModRowViewModel
+{
+    public CatalogModStatus Status { get; }
+    public CatalogModEntry Entry => Status.Entry;
+    public string Name => Entry.Name;
+    public string Author => Entry.Author;
+    public string Category => Entry.Category;
+    public string Description => Entry.Description;
+    public string StatusMessage => Status.StatusMessage;
+    public string LatestVersionText => Status.Release.LatestVersion;
+    public string InstalledVersionText => string.IsNullOrWhiteSpace(Status.InstalledVersion) ? "-" : Status.InstalledVersion;
+    public bool IsStarterStack => Entry.IsStarterStack;
+    public bool IsExternal => ModCatalogService.ResolveEffectiveDelivery(Entry) == CatalogDeliveryKind.ExternalInstaller;
+
+    public string StateText => Status.State switch
+    {
+        CatalogInstallState.UpToDate => "Up to Date",
+        CatalogInstallState.UpdateAvailable => "Update",
+        CatalogInstallState.InstalledUnknownVersion => "Installed",
+        _ => "Not Installed"
+    };
+
+    public string StateColor => Status.State switch
+    {
+        CatalogInstallState.UpToDate => "#2EA043",
+        CatalogInstallState.UpdateAvailable => "#D29922",
+        CatalogInstallState.InstalledUnknownVersion => "#58A6FF",
+        _ => "#8B949E"
+    };
+
+    public string StateBg => Status.State switch
+    {
+        CatalogInstallState.UpToDate => "#132A1C",
+        CatalogInstallState.UpdateAvailable => "#2E220D",
+        CatalogInstallState.InstalledUnknownVersion => "#142338",
+        _ => "#1F2630"
+    };
+
+    public string ActionLabel => Status.State switch
+    {
+        CatalogInstallState.UpdateAvailable => "Update",
+        CatalogInstallState.UpToDate => IsExternal ? "Download Again" : "Reinstall",
+        _ => IsExternal ? "Download Installer" : "Install"
+    };
+
+    public CatalogModRowViewModel(CatalogModStatus status)
+    {
+        Status = status;
+    }
+}
+
+public sealed class ModProfileRowViewModel
+{
+    public ModProfile Model { get; }
+    public string Name => Model.Name;
+    public string Description => string.IsNullOrWhiteSpace(Model.Description)
+        ? $"{Model.EnabledPlugins.Count} plugin(s), {Model.EnabledEditorData.Count} .fmf, {Model.EnabledSkins.Count} skin(s)"
+        : Model.Description;
+    public bool IsActive { get; }
+    public string ActiveText => IsActive ? "Active" : "";
+
+    public ModProfileRowViewModel(ModProfile model, bool isActive)
+    {
+        Model = model;
+        IsActive = isActive;
+    }
+}
+
+public sealed class CrashSuspectRowViewModel
+{
+    public CrashSuspect Model { get; }
+    public string PluginName => Model.PluginName;
+    public string ConfidenceText => Model.Confidence.ToString().ToUpperInvariant();
+    public string Reason => Model.PlainEnglishReason;
+    public string Evidence => Model.EvidenceExcerpt;
+    public bool CanDisable => Model.CanDisablePlugin;
+
+    public string AccentColor => Model.Confidence switch
+    {
+        SuspectConfidence.High => "#F85149",
+        SuspectConfidence.Medium => "#D29922",
+        _ => "#58A6FF"
+    };
+
+    public string BadgeBg => Model.Confidence switch
+    {
+        SuspectConfidence.High => "#321617",
+        SuspectConfidence.Medium => "#2E220D",
+        _ => "#142338"
+    };
+
+    public CrashSuspectRowViewModel(CrashSuspect model)
+    {
+        Model = model;
+    }
+}
+
+public sealed class LeftoverFolderRowViewModel
+{
+    public LeftoverGraphicsFolder Model { get; }
+    public string GameName => Model.GameName;
+    public string FullPath => Model.FullPath;
+
+    public LeftoverFolderRowViewModel(LeftoverGraphicsFolder model)
+    {
+        Model = model;
+    }
+}
+
+public sealed class GraphicsAssetMatchRowViewModel : IDisposable
+{
+    public GraphicsAssetMatch Model { get; }
+    public string PackName => Model.PackName;
+    public string Category => Model.Category;
+    public string MappingTarget => Model.MappingTarget;
+    public string SizeText => FileOperations.FormatBytes(Model.FileSizeBytes);
+    public Bitmap? Thumbnail { get; }
+
+    public GraphicsAssetMatchRowViewModel(GraphicsAssetMatch model)
+    {
+        Model = model;
+        try
+        {
+            var bytes = File.ReadAllBytes(model.ImagePath);
+            using var ms = new MemoryStream(bytes);
+            Thumbnail = Bitmap.DecodeToWidth(ms, 128);
+        }
+        catch
+        {
+            Thumbnail = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        Thumbnail?.Dispose();
     }
 }

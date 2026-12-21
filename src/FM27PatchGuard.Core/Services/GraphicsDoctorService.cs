@@ -162,6 +162,241 @@ public sealed class GraphicsDoctorService
         return issues;
     }
 
+    public void FixDoubleNestedPack(GraphicsPackInfo pack)
+    {
+        if (!pack.IsDoubleNested)
+            throw new InvalidOperationException($"{pack.Name} is not double-nested.");
+
+        var nested = Path.Combine(pack.FullPath, pack.Name);
+        if (!Directory.Exists(nested))
+            throw new DirectoryNotFoundException($"Nested folder not found: {nested}");
+
+        var tempSibling = Path.Combine(pack.FullPath, $".__patchguard_unnest_{Guid.NewGuid():N}");
+        Directory.Move(nested, tempSibling);
+        try
+        {
+            MoveFolderContentsUp(tempSibling, pack.FullPath);
+        }
+        finally
+        {
+            if (Directory.Exists(tempSibling))
+            {
+                try { Directory.Delete(tempSibling, recursive: true); } catch { }
+            }
+        }
+    }
+
+    public int GenerateConfigXml(string folderPath, GraphicsMappingKind kind)
+    {
+        if (!Directory.Exists(folderPath))
+            throw new DirectoryNotFoundException($"Graphics folder not found: {folderPath}");
+
+        var template = kind switch
+        {
+            GraphicsMappingKind.PersonPortrait => "graphics/pictures/person/{0}/portrait",
+            GraphicsMappingKind.ClubLogoNormal => "graphics/pictures/club/{0}/logo",
+            GraphicsMappingKind.ClubLogoIcon => "graphics/pictures/club/{0}/icon",
+            GraphicsMappingKind.CompLogoNormal => "graphics/pictures/comp/{0}/logo",
+            GraphicsMappingKind.CompTrophy => "graphics/pictures/comp/{0}/trophy",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        var ids = Directory.EnumerateFiles(folderPath, "*.png")
+            .Select(Path.GetFileNameWithoutExtension)
+            .Where(stem => !string.IsNullOrEmpty(stem) && stem.All(char.IsDigit))
+            .Select(stem => stem!)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(id => id.Length)
+            .ThenBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+
+        if (ids.Length == 0)
+            throw new InvalidOperationException("No numeric-ID .png files found directly inside the selected folder.");
+
+        var cfgPath = Path.Combine(folderPath, "config.xml");
+        var tempPath = $"{cfgPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            var settings = new XmlWriterSettings
+            {
+                Indent = true,
+                Encoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
+            };
+            using (var writer = XmlWriter.Create(tempPath, settings))
+            {
+                writer.WriteStartDocument();
+                writer.WriteStartElement("record");
+
+                writer.WriteStartElement("boolean");
+                writer.WriteAttributeString("id", "preload");
+                writer.WriteAttributeString("value", "false");
+                writer.WriteEndElement();
+
+                writer.WriteStartElement("boolean");
+                writer.WriteAttributeString("id", "amap");
+                writer.WriteAttributeString("value", "false");
+                writer.WriteEndElement();
+
+                writer.WriteStartElement("list");
+                writer.WriteAttributeString("id", "maps");
+                foreach (var id in ids)
+                {
+                    writer.WriteStartElement("record");
+                    writer.WriteAttributeString("from", id);
+                    writer.WriteAttributeString("to", string.Format(template, id));
+                    writer.WriteEndElement();
+                }
+                writer.WriteEndElement();
+                writer.WriteEndElement();
+                writer.WriteEndDocument();
+            }
+
+            File.Move(tempPath, cfgPath, overwrite: true);
+        }
+        catch
+        {
+            FileOperations.TryDeleteFile(tempPath);
+            throw;
+        }
+
+        return ids.Length;
+    }
+
+    public Task<IReadOnlyList<GraphicsAssetMatch>> LookupAssetByUidAsync(
+        GameInstallation install,
+        string uid,
+        int maxResults = 24,
+        CancellationToken ct = default)
+    {
+        var cleanUid = (uid ?? "").Trim();
+        if (string.IsNullOrEmpty(cleanUid) || !cleanUid.All(char.IsDigit))
+            throw new ArgumentException("UID must contain digits only.", nameof(uid));
+
+        return Task.Run<IReadOnlyList<GraphicsAssetMatch>>(() =>
+        {
+            var graphicsDir = Path.Combine(install.UserDataPath, "graphics");
+            if (!Directory.Exists(graphicsDir))
+                return [];
+
+            var token = $"/{cleanUid}/";
+            var matches = new List<GraphicsAssetMatch>();
+            var xmlSettings = new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                IgnoreComments = true,
+                IgnoreWhitespace = true
+            };
+
+            foreach (var packDir in Directory.EnumerateDirectories(graphicsDir).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+            {
+                var packName = Path.GetFileName(packDir);
+                var category = InferCategory(packName);
+                foreach (var cfg in FindConfigXmlSmart(packDir, maxDepth: 4))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var cfgDir = Path.GetDirectoryName(cfg)!;
+                    try
+                    {
+                        using var reader = XmlReader.Create(cfg, xmlSettings);
+                        while (reader.Read())
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            if (reader.NodeType != XmlNodeType.Element || !reader.Name.Equals("record", StringComparison.OrdinalIgnoreCase))
+                                continue;
+
+                            var from = reader.GetAttribute("from");
+                            var to = reader.GetAttribute("to");
+                            if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to))
+                                continue;
+
+                            if (!to.Contains(token, StringComparison.OrdinalIgnoreCase)
+                                && !string.Equals(from, cleanUid, StringComparison.OrdinalIgnoreCase))
+                                continue;
+
+                            var resolvedImg = ResolveImagePath(cfgDir, from);
+                            if (resolvedImg is null)
+                                continue;
+
+                            matches.Add(new GraphicsAssetMatch
+                            {
+                                PackName = packName,
+                                Category = category,
+                                MappingTarget = to,
+                                ImagePath = resolvedImg,
+                                FileSizeBytes = new FileInfo(resolvedImg).Length
+                            });
+
+                            if (matches.Count >= maxResults)
+                                return matches;
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            return matches;
+        }, ct);
+    }
+
+    public void DeleteLeftoverGraphicsFolder(LeftoverGraphicsFolder leftover, GameInstallation currentInstall)
+    {
+        var target = Path.GetFullPath(leftover.FullPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var currentUserData = Path.GetFullPath(currentInstall.UserDataPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var siRoot = Path.GetDirectoryName(currentUserData);
+        var parent = Path.GetDirectoryName(target);
+        var grandParent = parent is null ? null : Path.GetDirectoryName(parent);
+        var parentName = parent is null ? "" : Path.GetFileName(parent);
+        var currentName = Path.GetFileName(currentUserData);
+
+        if (!Path.GetFileName(target).Equals("graphics", StringComparison.OrdinalIgnoreCase)
+            || !parentName.StartsWith("Football Manager", StringComparison.OrdinalIgnoreCase)
+            || parentName.Equals(currentName, StringComparison.OrdinalIgnoreCase)
+            || siRoot is null
+            || grandParent is null
+            || !string.Equals(grandParent, siRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Refusing to delete path outside old FM graphics directories: {target}");
+        }
+
+        if (Directory.Exists(target))
+            Directory.Delete(target, recursive: true);
+    }
+
+    private static void MoveFolderContentsUp(string sourceDir, string destDir)
+    {
+        foreach (var file in Directory.EnumerateFiles(sourceDir))
+        {
+            var dest = Path.Combine(destDir, Path.GetFileName(file));
+            File.Move(file, dest, overwrite: true);
+        }
+
+        foreach (var sub in Directory.EnumerateDirectories(sourceDir))
+        {
+            var destSub = Path.Combine(destDir, Path.GetFileName(sub));
+            if (Directory.Exists(destSub))
+            {
+                MoveFolderContentsUp(sub, destSub);
+                Directory.Delete(sub, recursive: false);
+            }
+            else
+            {
+                Directory.Move(sub, destSub);
+            }
+        }
+    }
+
+    private static string? ResolveImagePath(string cfgDir, string fromAttr)
+    {
+        var rel = fromAttr.Replace('/', Path.DirectorySeparatorChar);
+        foreach (var ext in new[] { ".png", ".jpg", ".jpeg" })
+        {
+            var candidate = Path.Combine(cfgDir, rel.EndsWith(ext, StringComparison.OrdinalIgnoreCase) ? rel : rel + ext);
+            if (File.Exists(candidate))
+                return candidate;
+        }
+        return null;
+    }
+
     /// <summary>
     /// Avoids recursively scanning massive flat PNG folders (e.g. 540k+ facepacks) when
     /// config.xml is already present at the folder root.

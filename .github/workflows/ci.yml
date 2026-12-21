@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 jobs:
-  test-and-publish:
+  test-and-build:
     strategy:
       fail-fast: false
       matrix:
@@ -33,10 +33,12 @@ jobs:
       - name: Test
         run: dotnet test FM27PatchGuard.sln -c Release --no-build --verbosity normal
 
-      - name: Publish (${{ matrix.rid }})
+      - name: Publish single-file (${{ matrix.rid }})
         run: >
           dotnet publish src/FM27PatchGuard.App/FM27PatchGuard.App.csproj
           -c Release
           -r ${{ matrix.rid }}
-          --self-contained false
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
           -o publish/${{ matrix.rid }}

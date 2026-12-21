@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FM27PatchGuard.App.ViewModels"
+             x:Class="FM27PatchGuard.App.Views.CrashDiagnosticsView"
+             x:DataType="vm:MainWindowViewModel">
+  <StackPanel Spacing="18">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Classes="section-title" Text="Crash Doctor &amp; Diagnostics"/>
+        <TextBlock Text="Correlates Player.log, BepInEx logs, plugin sidecar logs, and crash dumps to spot likely culprits."
+                   Foreground="{StaticResource TextSecondary}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="primary" Content="Re-Run Crash Doctor" Command="{Binding RunCrashDoctorCommand}"/>
+    </Grid>
+
+    <!-- Crash Doctor Banner -->
+    <Border CornerRadius="10" Padding="16" Background="{Binding CrashSeverityBg}" BorderBrush="{Binding CrashSeverityColor}" BorderThickness="1">
+      <StackPanel Spacing="4">
+        <TextBlock Text="CRASH TRIAGE VERDICT" FontSize="11" FontWeight="Bold" Foreground="{Binding CrashSeverityColor}"/>
+        <TextBlock Text="{Binding CrashHeadline}" FontSize="15" FontWeight="SemiBold"/>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <TextBlock Text="{Binding CrashDumpInfo}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+          <TextBlock Text="{Binding CrashSourcesText}" FontSize="12" Foreground="{StaticResource TextMuted}"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Suspects List -->
+    <Border Classes="card" IsVisible="{Binding HasCrashSuspects}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="card-label" Text="SUSPECT PLUGINS"/>
+        <ItemsControl ItemsSource="{Binding CrashSuspects}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CrashSuspectRowViewModel">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,8"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Border Grid.Column="0" Classes="pill" Background="{Binding BadgeBg}" Margin="0,0,12,0" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding ConfidenceText}" FontSize="10" FontWeight="Bold" Foreground="{Binding AccentColor}"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding PluginName}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Reason}" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Evidence}" Classes="mono" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="secondary" Content="Disable Suspect" VerticalAlignment="Center"
+                          IsVisible="{Binding CanDisable}"
+                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DisableCrashSuspectCommand}"
+                          CommandParameter="{Binding}"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- General Findings -->
+    <Border Classes="card" IsVisible="{Binding HasCrashGeneralFindings}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="card-label" Text="GENERAL FINDINGS"/>
+        <ItemsControl ItemsSource="{Binding CrashGeneralFindings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <!-- Sanitized Support Bundle -->
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="card-label" Text="SANITIZED SUPPORT BUNDLE"/>
+            <TextBlock Text="Username and home paths are redacted to &lt;USER&gt; so you can paste this safely on GitHub or Discord."
+                       FontSize="12" Foreground="{StaticResource TextMuted}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Classes="secondary" Content="Save Report..." Click="OnSaveReportClick"/>
+            <Button Classes="primary" Content="Copy to Clipboard" Click="OnCopyReportClick"/>
+          </StackPanel>
+        </Grid>
+
+        <TextBox Text="{Binding DiagnosticReportText}" IsReadOnly="True" AcceptsReturn="True"
+                 FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12"
+                 MinHeight="340"
+                 Background="#0D1117" Foreground="#C9D1D9"
+                 BorderBrush="{StaticResource BorderSubtle}"/>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

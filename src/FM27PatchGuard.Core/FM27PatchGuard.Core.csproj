@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>FM27PatchGuard.Core</RootNamespace>
     <AssemblyName>FM27PatchGuard.Core</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Christo Bosch</Authors>
     <Company>Booyaka101</Company>
     <Copyright>Copyright (c) 2026 Christo Bosch</Copyright>

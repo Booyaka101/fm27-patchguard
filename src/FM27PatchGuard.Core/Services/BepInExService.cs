@@ -153,16 +153,8 @@ public sealed partial class BepInExService
 
         try
         {
-            var lines = new Queue<string>(maxLines);
-            using var fs = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(fs);
-            while (reader.ReadLine() is { } line)
-            {
-                if (lines.Count == maxLines)
-                    lines.Dequeue();
-                lines.Enqueue(line);
-            }
-            return lines.Count > 0 ? string.Join(Environment.NewLine, lines) : "(empty log)";
+            var lines = FileOperations.ReadTailLines(logPath, maxLines);
+            return lines.Length > 0 ? string.Join(Environment.NewLine, lines) : "(empty log)";
         }
         catch (Exception ex)
         {

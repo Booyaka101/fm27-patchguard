@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FM27PatchGuard.App.ViewModels"
+             x:Class="FM27PatchGuard.App.Views.PatchGuardView"
+             x:DataType="vm:MainWindowViewModel">
+  <StackPanel Spacing="18">
+    <StackPanel Spacing="2">
+      <TextBlock Classes="section-title" Text="Patch Guard &amp; Recovery"/>
+      <TextBlock Text="Fingerprint your FM27 build, maintain verified vanilla backups, and recover in one click after updates."
+                 Foreground="{StaticResource TextSecondary}"/>
+    </StackPanel>
+
+    <!-- Drift Banner -->
+    <Border CornerRadius="10" Padding="16" Background="{Binding DriftBg}" BorderBrush="{Binding DriftColor}" BorderThickness="1">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="3">
+          <TextBlock Text="PATCH DRIFT STATUS" FontSize="11" FontWeight="Bold" Foreground="{Binding DriftColor}"/>
+          <TextBlock Text="{Binding DriftSummary}" FontSize="14" FontWeight="SemiBold"/>
+        </StackPanel>
+        <Button Grid.Column="1" Classes="secondary" Content="Save Clean Baseline" Command="{Binding SaveBaselineCommand}"/>
+      </Grid>
+    </Border>
+
+    <!-- One-Click Post-Patch Recovery -->
+    <Border Classes="card" BorderBrush="{StaticResource AccentGold}">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="card-label" Text="ONE-CLICK POST-PATCH RECOVERY"/>
+            <TextBlock Text="{Binding RecoverySummary}" FontSize="14" FontWeight="SemiBold"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="primary" Content="Run Post-Patch Recovery"
+                  Command="{Binding RunPostPatchRecoveryCommand}"/>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding RecoveryPlannedSteps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="12" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <CheckBox IsChecked="{Binding DisableUnverifiedOnRecovery}"
+                  Content="{Binding UnverifiedPluginCount, StringFormat='Temporarily disable {0} unverified/errored plugin(s) until updated'}"/>
+
+        <Border Background="#0D1117" CornerRadius="6" Padding="10,8" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                IsVisible="{Binding HasRecoveryResult}">
+          <TextBlock Text="{Binding RecoveryResultText}" Classes="mono" FontSize="11" TextWrapping="Wrap"/>
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- Fingerprint Hashes -->
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="card-label" Text="BUILD FINGERPRINT (SHA-256)"/>
+        <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="fm.exe" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8"/>
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" Text="{Binding FmExeHashText}" Margin="0,0,0,8"/>
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="GameAssembly.dll" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8"/>
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Text="{Binding GameAssemblyHashText}" Margin="0,0,0,8"/>
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="portraits_assets_all.bundle" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,8"/>
+          <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Text="{Binding PortraitsHashText}" Margin="0,0,0,8"/>
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="Database versions" Foreground="{StaticResource TextSecondary}"/>
+          <TextBlock Grid.Row="3" Grid.Column="1" Classes="mono" Text="{Binding DbVersionsLabel}"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Vanilla Backup & Real Names Fix -->
+    <Grid ColumnDefinitions="*,*">
+      <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="card-label" Text="VANILLA BACKUP &amp; RESTORE"/>
+          <TextBlock Text="{Binding BackupSummary}" TextWrapping="Wrap"/>
+          <CheckBox IsChecked="{Binding IncludePortraitsInBackup}" Content="Include portraits_assets_all.bundle (~107-560 MB)"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="Create Backup" Command="{Binding CreateBackupCommand}"/>
+            <Button Classes="secondary" Content="Restore Backup" Command="{Binding RestoreBackupCommand}" IsEnabled="{Binding HasBackup}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Classes="card" Margin="7,0,0,0">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="card-label" Text="REAL NAMES LICENSE FIX"/>
+          <TextBlock Text="{Binding RealNamesSummary}" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding RegisteredRealNamesPath}" Classes="mono" FontSize="11"
+                     Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="secondary" Content="Apply ZIP..." Click="OnApplyRealNamesZipClick"/>
+            <Button Classes="primary" Content="Re-Apply Registered" Command="{Binding ReapplyRealNamesCommand}" IsEnabled="{Binding CanReapplyRealNames}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>
