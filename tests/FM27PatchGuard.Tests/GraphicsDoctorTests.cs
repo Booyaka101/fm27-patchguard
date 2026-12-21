@@ -24,7 +24,7 @@ public sealed class GraphicsDoctorTests
         userDir.CreateFile(@"graphics\faces\config.xml", "<record><list id=\"maps\"/></record>");
         userDir.CreateFile(@"graphics\broken_logos\config.xml", "<record><unclosed>");
         userDir.CreateFile(@"graphics\trophies\trophies\config.xml", "<record/>");
-        Directory.CreateDirectory(Path.Combine(userDir.Path, @"graphics\empty_pack"));
+        Directory.CreateDirectory(userDir.FullPath(@"graphics\empty_pack"));
 
         var svc = new GraphicsDoctorService();
         var packs = svc.ScanPacks(MakeInstall(gameDir, userDir));

@@ -50,15 +50,15 @@ public sealed class RealNamesFixTests
         var status = rnf.InspectStatus(install);
         Assert.True(status.IsApplied);
         Assert.Equal(0, status.RemainingLicensingFileCount);
-        Assert.True(File.Exists(Path.Combine(gameDir.Path, @"shared\data\database\db\2700\lnc\all\thai.lnc")));
-        Assert.True(File.Exists(Path.Combine(gameDir.Path, @"shared\data\database\db\2700\dbc\permanent\FM27 Table Names by FMScout.dbc")));
-        Assert.False(File.Exists(Path.Combine(gameDir.Path, @"shared\data\database\db\2600\dbc\permanent\FM27 Table Names by FMScout.dbc")));
+        Assert.True(File.Exists(gameDir.FullPath(@"shared\data\database\db\2700\lnc\all\thai.lnc")));
+        Assert.True(File.Exists(gameDir.FullPath(@"shared\data\database\db\2700\dbc\permanent\FM27 Table Names by FMScout.dbc")));
+        Assert.False(File.Exists(gameDir.FullPath(@"shared\data\database\db\2600\dbc\permanent\FM27 Table Names by FMScout.dbc")));
 
         // Verify byte-for-byte vanilla restore
         var restoredCount = await backup.RestoreBackupAsync(install, backupDir.Path);
         Assert.Equal(8, restoredCount);
-        Assert.Equal("vanilla-fake", File.ReadAllText(Path.Combine(gameDir.Path, @"shared\data\database\db\2700\lnc\all\fake.lnc")));
-        Assert.Equal("vanilla-lic", File.ReadAllText(Path.Combine(gameDir.Path, @"shared\data\database\db\2700\dbc\permanent\language\Licensing2.dbc")));
+        Assert.Equal("vanilla-fake", File.ReadAllText(gameDir.FullPath(@"shared\data\database\db\2700\lnc\all\fake.lnc")));
+        Assert.Equal("vanilla-lic", File.ReadAllText(gameDir.FullPath(@"shared\data\database\db\2700\dbc\permanent\language\Licensing2.dbc")));
     }
 
     [Fact]

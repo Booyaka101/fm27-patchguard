@@ -14,9 +14,12 @@ public sealed class TempDir : IDisposable
         Directory.CreateDirectory(Path);
     }
 
+    public string FullPath(string relativePath)
+        => System.IO.Path.Combine(Path, relativePath.Replace('\\', System.IO.Path.DirectorySeparatorChar).Replace('/', System.IO.Path.DirectorySeparatorChar));
+
     public string CreateFile(string relativePath, string content = "data")
     {
-        var full = System.IO.Path.Combine(Path, relativePath);
+        var full = FullPath(relativePath);
         var parent = System.IO.Path.GetDirectoryName(full);
         if (!string.IsNullOrEmpty(parent))
             Directory.CreateDirectory(parent);

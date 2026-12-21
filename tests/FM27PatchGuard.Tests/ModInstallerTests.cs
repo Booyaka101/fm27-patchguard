@@ -61,7 +61,7 @@ public sealed class ModInstallerTests
 
         await installer.InstallAsync(install, bep6Preview, stateDir.Path);
         Assert.True(File.Exists(Path.Combine(gameDir.Path, "winhttp.dll")));
-        Assert.True(Directory.Exists(Path.Combine(gameDir.Path, @"BepInEx\plugins")));
+        Assert.True(Directory.Exists(gameDir.FullPath(@"BepInEx\plugins")));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class ModInstallerTests
         Assert.Equal("2_Mild", preview.SelectedSubChoiceId);
 
         var record = await installer.InstallAsync(install, preview, stateDir.Path);
-        var dllPath = Path.Combine(gameDir.Path, @"BepInEx\plugins\CoolMod\CoolMod.dll");
+        var dllPath = gameDir.FullPath(@"BepInEx\plugins\CoolMod\CoolMod.dll");
         Assert.True(File.Exists(dllPath));
         Assert.Equal("mild", File.ReadAllText(dllPath));
 
@@ -113,7 +113,7 @@ public sealed class ModInstallerTests
         Assert.EndsWith(Path.Combine("skins", "MySkin"), preview.TargetDirectory);
 
         await installer.InstallAsync(install, preview, stateDir.Path);
-        Assert.True(File.Exists(Path.Combine(userDir.Path, @"skins\MySkin\skin.json")));
+        Assert.True(File.Exists(userDir.FullPath(@"skins\MySkin\skin.json")));
     }
 
     [Fact]
@@ -140,8 +140,8 @@ public sealed class ModInstallerTests
         Assert.NotEmpty(preview.Warnings);
 
         await installer.InstallAsync(install, preview, stateDir.Path);
-        Assert.Equal(bigConfig, File.ReadAllText(Path.Combine(userDir.Path, @"graphics\faces\config.xml")));
-        Assert.True(File.Exists(Path.Combine(userDir.Path, @"graphics\faces_addon\12345.png")));
+        Assert.Equal(bigConfig, File.ReadAllText(userDir.FullPath(@"graphics\faces\config.xml")));
+        Assert.True(File.Exists(userDir.FullPath(@"graphics\faces_addon\12345.png")));
     }
 
     [Fact]
@@ -164,13 +164,13 @@ public sealed class ModInstallerTests
         Assert.Equal(1, editorPreview.FileCount);
 
         await installer.InstallAsync(install, editorPreview, stateDir.Path);
-        Assert.True(File.Exists(Path.Combine(userDir.Path, @"editor data\Realism.fmf")));
-        Assert.False(File.Exists(Path.Combine(userDir.Path, @"editor data\OldLeague.fmf")));
+        Assert.True(File.Exists(userDir.FullPath(@"editor data\Realism.fmf")));
+        Assert.False(File.Exists(userDir.FullPath(@"editor data\OldLeague.fmf")));
 
         var tacticsPreview = await inspector.InspectAsync(install, zip, subChoiceId: "tactics");
         Assert.Equal(ModPackageKind.Tactics, tacticsPreview.DetectedKind);
         await installer.InstallAsync(install, tacticsPreview, stateDir.Path);
-        Assert.True(File.Exists(Path.Combine(userDir.Path, @"tactics\Realism.fmf")));
+        Assert.True(File.Exists(userDir.FullPath(@"tactics\Realism.fmf")));
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public sealed class ModInstallerTests
         Assert.True(preview.WillBackupVanilla);
 
         var record = await installer.InstallAsync(install, preview, stateDir.Path);
-        var target = Path.Combine(gameDir.Path, @"shared\data\simatch.fmf");
+        var target = gameDir.FullPath(@"shared\data\simatch.fmf");
         Assert.Equal("modded-simatch", File.ReadAllText(target));
 
         await installer.UninstallAsync(install, record);
@@ -215,7 +215,7 @@ public sealed class ModInstallerTests
         Assert.Equal(ModPackageKind.RealNamesFix, preview.DetectedKind);
 
         await installer.InstallAsync(install, preview, stateDir.Path);
-        Assert.False(File.Exists(Path.Combine(gameDir.Path, @"shared\data\database\db\2700\lnc\all\fake.lnc")));
-        Assert.True(File.Exists(Path.Combine(gameDir.Path, @"shared\data\database\db\2700\lnc\all\FM27 Fix by FMScout.lnc")));
+        Assert.False(File.Exists(gameDir.FullPath(@"shared\data\database\db\2700\lnc\all\fake.lnc")));
+        Assert.True(File.Exists(gameDir.FullPath(@"shared\data\database\db\2700\lnc\all\FM27 Fix by FMScout.lnc")));
     }
 }

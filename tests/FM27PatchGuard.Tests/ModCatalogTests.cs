@@ -77,15 +77,15 @@ public sealed class ModCatalogTests : IDisposable
         {
             var url = req.RequestUri!.ToString();
             if (url.Contains("fm27-engine-tuner"))
-                return JsonResponse("""[{"tag_name":"v2.3.3","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27EngineTuner-v2.3.3-win64.zip","browser_download_url":"https://dl.example/tuner.zip","size":1234}]}]""");
+                return JsonResponse("""[{"tag_name":"v2.3.3","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27EngineTuner-v2.3.3-win64.zip","browser_download_url":"https://dl.example/tuner.zip","size":1234},{"name":"FM27EngineTuner-v2.3.3-macos-arm64.zip","browser_download_url":"https://dl.example/tuner-mac.zip","size":1234}]}]""");
             if (url.Contains("fm27-foot-ca-free"))
-                return JsonResponse("""[{"tag_name":"v1.2.1","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27FootCaFree-v1.2.1-all-in-one-win64.zip","browser_download_url":"https://dl.example/foot.zip","size":2345}]}]""");
+                return JsonResponse("""[{"tag_name":"v1.2.1","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"FM27FootCaFree-v1.2.1-all-in-one-win64.zip","browser_download_url":"https://dl.example/foot.zip","size":2345},{"name":"FM27FootCaFree-v1.2.1-macos-arm64.zip","browser_download_url":"https://dl.example/foot-mac.zip","size":2345}]}]""");
             if (url.Contains("heffem-mods"))
-                return JsonResponse("""[{"tag_name":"skin-2.0.21","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"Heffem-Skin-Setup-2.0.21.exe","browser_download_url":"https://dl.example/heffem.exe","size":4000}]}]""");
+                return JsonResponse("""[{"tag_name":"skin-2.0.21","draft":false,"prerelease":false,"html_url":"https://example/r","assets":[{"name":"Heffem-Skin-Setup-2.0.21.exe","browser_download_url":"https://dl.example/heffem.exe","size":4000},{"name":"Heffem-Skin-Mac-2.0.21.zip","browser_download_url":"https://dl.example/heffem-mac.zip","size":4000}]}]""");
             if (url.Contains("bepinex_be"))
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent("""<a href="/projects/bepinex_be/795/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.795.zip">dl</a>""")
+                    Content = new StringContent("""<a href="/projects/bepinex_be/795/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.795.zip">dl</a><a href="/projects/bepinex_be/795/BepInEx-Unity.IL2CPP-osx-arm64-6.0.0-be.795.zip">dl</a>""")
                 };
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
