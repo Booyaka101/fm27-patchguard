@@ -17,7 +17,7 @@ Installers:
   - Architecture: x64
     InstallerType: inno
     InstallerUrl: https://github.com/Booyaka101/fm27-patchguard/releases/download/v1.0.0/FM27PatchGuard-Setup-win-x64.exe
-    InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
+    InstallerSha256: 46A4FD2CDF44A2D705D173BCFEBB8177433D06132319D18A2ABA93A058E05CB8
     InstallerSwitches:
       Silent: /VERYSILENT /NORESTART
       SilentWithProgress: /SILENT /NORESTART
