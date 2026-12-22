@@ -10,11 +10,12 @@ public sealed class QaStressTests
     [Fact]
     public void GameInstallationToStringReturnsDisplayLabelNotRawRecord()
     {
+        var installPath = Path.Combine("gamepass", "Football Manager 27", "Content");
         var install = new GameInstallation
         {
             Storefront = Storefront.XboxGamePass,
-            DisplayPath = @"D:\gamepass\Football Manager 27\Content",
-            ResolvedPath = @"D:\gamepass\Football Manager 27\Content",
+            DisplayPath = installPath,
+            ResolvedPath = installPath,
             UserDataPath = @"C:\Users\Test\Documents\Sports Interactive\Football Manager 27",
             IsWritable = true,
             IsLockedWindowsApps = false,
