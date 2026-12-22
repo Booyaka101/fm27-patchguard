@@ -3,131 +3,195 @@
              xmlns:vm="using:FM27PatchGuard.App.ViewModels"
              x:Class="FM27PatchGuard.App.Views.OverviewView"
              x:DataType="vm:MainWindowViewModel">
-  <StackPanel Spacing="18">
-    <Grid ColumnDefinitions="*,Auto">
+  <Grid RowDefinitions="Auto,*">
+    <!-- Sticky Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
       <StackPanel Spacing="2">
-        <TextBlock Classes="section-title" Text="Overview"/>
-        <TextBlock Text="Live health summary of your FM27 build, fixes, profiles, plugins, and custom graphics."
-                   Foreground="{StaticResource TextSecondary}"/>
+        <TextBlock Classes="page-title" Text="Overview"/>
+        <TextBlock Classes="page-sub" Text="Health summary of your FM27 build, plugins, graphics, and mod profiles."/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="secondary" Content="Crash Doctor" Command="{Binding SelectTabCommand}" CommandParameter="7"/>
+        <Button Classes="ghost" Content="Open Folder" Command="{Binding OpenInstallFolderCommand}"/>
         <Button Classes="secondary" Content="Backup Vanilla" Command="{Binding CreateBackupCommand}"/>
         <Button Classes="secondary" Content="Copy Support Bundle" Click="OnCopyReportClick"/>
       </StackPanel>
     </Grid>
 
-    <!-- KPI Row -->
-    <Grid ColumnDefinitions="*,*,*,*">
-      <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="card-label" Text="PATCH GUARD"/>
-          <TextBlock Classes="kpi-value" Text="{Binding KpiPatchStatus}" Foreground="{Binding KpiPatchColor}"/>
-          <TextBlock Text="{Binding KpiPatchSub}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-        </StackPanel>
-      </Border>
-      <Border Grid.Column="1" Classes="card" Margin="7,0,7,0">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="card-label" Text="BEPINEX PLUGINS"/>
-          <TextBlock Classes="kpi-value" Text="{Binding KpiPluginCount}"/>
-          <TextBlock Text="{Binding KpiPluginSub}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-        </StackPanel>
-      </Border>
-      <Border Grid.Column="2" Classes="card" Margin="7,0,7,0">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="card-label" Text="GRAPHICS PACKS"/>
-          <TextBlock Classes="kpi-value" Text="{Binding KpiGraphicsCount}"/>
-          <TextBlock Text="{Binding KpiGraphicsSub}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-        </StackPanel>
-      </Border>
-      <Border Grid.Column="3" Classes="card" Margin="7,0,0,0">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="card-label" Text="ISSUES FOUND"/>
-          <TextBlock Classes="kpi-value" Text="{Binding KpiIssueCount}"/>
-          <TextBlock Text="{Binding KpiIssueSub}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-        </StackPanel>
-      </Border>
-    </Grid>
-
-    <!-- Profiles Manager Card -->
-    <Border Classes="card">
-      <StackPanel Spacing="12">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="2">
-            <TextBlock Classes="card-label" Text="MOD PROFILES"/>
-            <TextBlock Text="{Binding ActiveProfileLabel, StringFormat='Active profile: {0}'}" FontWeight="SemiBold"/>
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <TextBox Text="{Binding NewProfileName}" Watermark="Profile name (e.g. Main Save)" MinWidth="240"/>
-            <Button Classes="primary" Content="Save Current" Command="{Binding CaptureCurrentProfileCommand}"/>
-            <Button Classes="secondary" Content="Add Vanilla Clean" Command="{Binding CreateVanillaProfileCommand}"/>
-          </StackPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14" Margin="0,0,14,24">
+        <!-- 4 Clickable Stat Tiles -->
+        <Grid ColumnDefinitions="*,*,*,*">
+          <Button Grid.Column="0" Classes="stat-tile" Margin="0,0,6,0"
+                  Command="{Binding SelectTabCommand}" CommandParameter="3"
+                  ToolTip.Tip="Open Patch Guard">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="col-header" Text="Patch Guard"/>
+              <TextBlock Classes="kpi-value" Text="{Binding KpiPatchStatus}" Foreground="{Binding KpiPatchColor}"/>
+              <TextBlock Text="{Binding KpiPatchSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="1" Classes="stat-tile" Margin="6,0,6,0"
+                  Command="{Binding SelectTabCommand}" CommandParameter="4"
+                  ToolTip.Tip="Open Plugins">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="col-header" Text="Plugins"/>
+              <TextBlock Classes="kpi-value" Text="{Binding KpiPluginCount}"/>
+              <TextBlock Text="{Binding KpiPluginSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="2" Classes="stat-tile" Margin="6,0,6,0"
+                  Command="{Binding SelectTabCommand}" CommandParameter="5"
+                  ToolTip.Tip="Open Graphics &amp; Data">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="col-header" Text="Graphics"/>
+              <TextBlock Classes="kpi-value" Text="{Binding KpiGraphicsCount}"/>
+              <TextBlock Text="{Binding KpiGraphicsSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="3" Classes="stat-tile" Margin="6,0,0,0"
+                  Command="{Binding SelectTabCommand}" CommandParameter="7"
+                  ToolTip.Tip="Open Diagnostics">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="col-header" Text="Issues"/>
+              <TextBlock Classes="kpi-value" Text="{Binding KpiIssueCount}"/>
+              <TextBlock Text="{Binding KpiIssueSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Button>
         </Grid>
 
-        <ItemsControl ItemsSource="{Binding Profiles}" IsVisible="{Binding HasProfiles}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ModProfileRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,8" Margin="0,0,0,6"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <StackPanel Grid.Column="0" Spacing="1">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                      <Border Classes="pill" Background="{StaticResource StatusGoodSoft}" IsVisible="{Binding IsActive}">
-                        <TextBlock Text="Active" FontSize="10" FontWeight="Bold" Foreground="{StaticResource StatusGood}"/>
+        <!-- 2-Column Workbench Body -->
+        <Grid ColumnDefinitions="1.15*,*">
+          <!-- Left: Findings + Real Names -->
+          <StackPanel Grid.Column="0" Spacing="14" Margin="0,0,8,0">
+            <Border Classes="panel">
+              <StackPanel>
+                <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="card-label" Text="Active findings" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="ghost" Content="Run Crash Doctor" Padding="8,3" FontSize="11.5"
+                            Command="{Binding SelectTabCommand}" CommandParameter="7"/>
+                  </Grid>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Issues}" IsVisible="{Binding Issues.Count}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:IssueRowViewModel">
+                      <Border Classes="list-row">
+                        <Grid ColumnDefinitions="14,*,Auto">
+                          <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{Binding StatusDotColor}"
+                                   VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,5,0,0"/>
+                          <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,12,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"/>
+                              <Border Classes="pill" Background="{Binding BadgeBg}" Padding="6,1">
+                                <TextBlock Text="{Binding SeverityText}" FontSize="9.5" FontWeight="SemiBold"
+                                           Foreground="{Binding AccentColor}"/>
+                              </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding FixHint}" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                              <Button Classes="tonal" Content="{Binding QuickFixLabel}" Padding="10,4" FontSize="11.5"
+                                      IsVisible="{Binding IsErrorSeverity}"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExecuteIssueQuickFixCommand}"
+                                      CommandParameter="{Binding}"/>
+                              <Button Classes="warn-tonal" Content="{Binding QuickFixLabel}" Padding="10,4" FontSize="11.5"
+                                      IsVisible="{Binding !IsErrorSeverity}"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExecuteIssueQuickFixCommand}"
+                                      CommandParameter="{Binding}"/>
+                              <Button Classes="ghost" Content="View Log" Padding="8,4" FontSize="11.5"
+                                      IsVisible="{Binding CanViewLog}"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ViewIssueLogCommand}"
+                                      CommandParameter="{Binding}"/>
+                              <Button Classes="ghost" Content="Dismiss" Padding="8,4" FontSize="11.5"
+                                      IsVisible="{Binding CanDismiss}"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DismissIssueCommand}"
+                                      CommandParameter="{Binding}"/>
+                            </StackPanel>
+                          </StackPanel>
+                        </Grid>
                       </Border>
-                    </StackPanel>
-                    <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                  </StackPanel>
-                  <Button Grid.Column="1" Classes="secondary" Content="Delete" Padding="10,4" FontSize="11"
-                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteProfileCommand}"
-                          CommandParameter="{Binding}"/>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Text="Save your current plugins, editor .fmf files, and skins as a named profile to switch setups in one click from the top bar."
-                   IsVisible="{Binding !HasProfiles}" FontSize="12" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
-      </StackPanel>
-    </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-    <!-- Database & Quick Details -->
-    <Border Classes="card">
-      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-        <TextBlock Grid.Row="0" Grid.Column="0" Classes="card-label" Text="REAL NAMES &amp; DATABASE FOLDERS" Margin="0,0,0,6"/>
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding RealNamesSummary}" FontSize="13"/>
-        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DbVersionsLabel}" Classes="mono" Foreground="{StaticResource TextSecondary}"/>
-      </Grid>
-    </Border>
-
-    <!-- Actionable Issues Preview -->
-    <Border Classes="card">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="card-label" Text="ACTIVE FINDINGS"/>
-        <ItemsControl ItemsSource="{Binding Issues}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:IssueRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,8"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="Auto,*">
-                  <Border Grid.Column="0" Classes="pill" Background="{Binding BadgeBg}" Margin="0,0,12,0" VerticalAlignment="Top">
-                    <TextBlock Text="{Binding SeverityText}" FontSize="10" FontWeight="Bold" Foreground="{Binding AccentColor}"/>
-                  </Border>
-                  <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding FixHint}" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                <Border Padding="14,18" IsVisible="{Binding !Issues.Count}">
+                  <StackPanel Orientation="Horizontal" Spacing="9">
+                    <Ellipse Width="8" Height="8" Fill="{StaticResource StatusGood}"/>
+                    <TextBlock Text="All checks clean. No conflicts or errors detected across your FM27 setup."
+                               FontSize="12.5" Foreground="{StaticResource TextSecondary}"/>
                   </StackPanel>
-                </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="card-label" Text="Real names &amp; databases"/>
+                <TextBlock Text="{Binding RealNamesSummary}" FontSize="12.5" FontWeight="Medium"/>
+                <TextBlock Text="{Binding DbVersionsLabel, StringFormat='DB folders: {0}'}" Classes="mono"
+                           Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Right: Mod Profiles -->
+          <Border Grid.Column="1" Classes="panel" Margin="8,0,0,0" VerticalAlignment="Top">
+            <StackPanel>
+              <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="card-label" Text="Mod profiles"/>
+                  <TextBlock Text="{Binding ActiveProfileLabel, StringFormat='Active: {0}'}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+                </StackPanel>
               </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock Text="No conflicts or errors detected across your FM27 setup."
-                   IsVisible="{Binding !Issues.Count}"
-                   Foreground="{StaticResource StatusGood}"/>
+
+              <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1"
+                      Background="{StaticResource BgElevated}">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBox Grid.Column="0" Text="{Binding NewProfileName}" Watermark="New profile name..." Margin="0,0,8,0"/>
+                    <Button Grid.Column="1" Classes="tonal" Content="Save Current" Command="{Binding CaptureCurrentProfileCommand}"/>
+                  </Grid>
+                  <Button Classes="ghost" Content="+ Add Vanilla Clean profile" HorizontalAlignment="Left"
+                          Padding="4,2" FontSize="11.5" Command="{Binding CreateVanillaProfileCommand}"/>
+                </StackPanel>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding Profiles}" IsVisible="{Binding HasProfiles}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ModProfileRowViewModel">
+                    <Border Classes="list-row">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,8,0">
+                          <StackPanel Orientation="Horizontal" Spacing="7">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5"/>
+                            <Border Classes="pill" Background="{StaticResource StatusGoodSoft}" IsVisible="{Binding IsActive}">
+                              <TextBlock Text="Active" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource StatusGood}"/>
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="secondary" Content="Switch" Padding="9,4" FontSize="11.5" Margin="0,0,6,0"
+                                IsVisible="{Binding !IsActive}"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ApplyProfileRowCommand}"
+                                CommandParameter="{Binding}"/>
+                        <Button Grid.Column="2" Classes="ghost" Content="Delete" Padding="8,4" FontSize="11.5"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteProfileCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Border Padding="14,16" IsVisible="{Binding !HasProfiles}">
+                <TextBlock Text="Save your current plugins, editor .fmf files, and skins as a named profile to switch setups in one click."
+                           FontSize="12" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+              </Border>
+            </StackPanel>
+          </Border>
+        </Grid>
       </StackPanel>
-    </Border>
-  </StackPanel>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

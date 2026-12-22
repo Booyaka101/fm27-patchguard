@@ -75,11 +75,11 @@ public sealed partial class MainWindowViewModel
             var saved = _configStudioService.SaveChanges(SelectedConfigFile, updates);
             RefreshPluginConfigAndCache(_install);
             RefreshConfigStudio(_install);
-            StatusMessage = $"Saved {saved.FileName} ({updates.Count} setting(s) preserved with comments).";
+            ShowToast($"Saved {saved.FileName} ({updates.Count} setting(s) saved).");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not save config: {ex.Message}";
+            ShowToast($"Could not save config: {ex.Message}", isError: true);
         }
     }
 
@@ -92,11 +92,11 @@ public sealed partial class MainWindowViewModel
             var reset = _configStudioService.ResetFileToDefaults(SelectedConfigFile);
             RefreshPluginConfigAndCache(_install);
             RefreshConfigStudio(_install);
-            StatusMessage = $"Reset {reset.FileName} settings to defaults.";
+            ShowToast($"Reset {reset.FileName} settings to defaults.");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not reset config: {ex.Message}";
+            ShowToast($"Could not reset config: {ex.Message}", isError: true);
         }
     }
 }

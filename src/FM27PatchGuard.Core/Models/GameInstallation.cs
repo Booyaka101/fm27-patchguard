@@ -29,5 +29,16 @@ public sealed record GameInstallation
         _ => "Manual"
     };
 
-    public string DisplayLabel => $"{StorefrontLabel} ({Path.GetFileName(ResolvedPath)})";
+    public string DisplayLabel
+    {
+        get
+        {
+            var trimmed = ResolvedPath.TrimEnd('/', '\\');
+            var sep = trimmed.LastIndexOfAny(['/', '\\']);
+            var leaf = sep >= 0 ? trimmed[(sep + 1)..] : trimmed;
+            return $"{StorefrontLabel} ({leaf})";
+        }
+    }
+
+    public override string ToString() => DisplayLabel;
 }

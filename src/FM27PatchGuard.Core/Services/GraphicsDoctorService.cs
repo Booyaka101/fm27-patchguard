@@ -120,7 +120,9 @@ public sealed class GraphicsDoctorService
                     Code = "GRAPHICS_DOUBLE_NESTED",
                     Title = $"Possible double-nested folder in {pack.Name}",
                     Detail = $"{pack.Name} contains an inner subfolder with the same name and its own config.xml.",
-                    FixHint = "Move the inner contents up one level so config.xml sits directly under the pack folder."
+                    FixHint = "Move the inner contents up one level so config.xml sits directly under the pack folder.",
+                    TargetPath = pack.FullPath,
+                    IssueKey = $"GRAPHICS_DOUBLE_NESTED:{pack.Name}"
                 });
             }
             if (pack.HasCloudPlaceholders)

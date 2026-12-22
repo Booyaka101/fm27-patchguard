@@ -30,8 +30,8 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private int _unverifiedPluginCount;
 
     [ObservableProperty] private string _crashHeadline = "No crash analysis run yet.";
-    [ObservableProperty] private string _crashSeverityColor = "#8B949E";
-    [ObservableProperty] private string _crashSeverityBg = "#1F2630";
+    [ObservableProperty] private string _crashSeverityColor = "#9BA3B0";
+    [ObservableProperty] private string _crashSeverityBg = "#1D212A";
     [ObservableProperty] private string _crashDumpInfo = "No crash dumps detected.";
     [ObservableProperty] private string _crashSourcesText = "-";
     [ObservableProperty] private bool _hasCrashSuspects;
@@ -78,6 +78,7 @@ public sealed partial class MainWindowViewModel
             lines.AddRange(result.Warnings.Select(w => $"! {w}"));
             RecoveryResultText = string.Join(Environment.NewLine, lines);
             StatusMessage = result.Summary;
+            ShowToast(result.Summary, isWarning: result.Warnings.Count > 0);
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
@@ -108,15 +109,15 @@ public sealed partial class MainWindowViewModel
         CrashHeadline = report.Headline;
         CrashSeverityColor = report.Severity switch
         {
-            CrashSeverity.CrashDetected => "#F85149",
-            CrashSeverity.Warning => "#D29922",
-            _ => "#2EA043"
+            CrashSeverity.CrashDetected => "#EF5350",
+            CrashSeverity.Warning => "#E5A93B",
+            _ => "#22C55E"
         };
         CrashSeverityBg = report.Severity switch
         {
-            CrashSeverity.CrashDetected => "#321617",
-            CrashSeverity.Warning => "#2E220D",
-            _ => "#132A1C"
+            CrashSeverity.CrashDetected => "#2D1618",
+            CrashSeverity.Warning => "#2A2212",
+            _ => "#11261B"
         };
         CrashDumpInfo = report.LatestCrashDumpPath is not null
             ? $"Newest dump: {Path.GetFileName(report.LatestCrashDumpPath)} ({report.LatestCrashDumpUtc?.LocalDateTime:yyyy-MM-dd HH:mm})"

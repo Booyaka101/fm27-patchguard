@@ -25,6 +25,10 @@ public sealed record PluginInfo
     public string LogSummary { get; init; } = "No log output yet";
     public string Version { get; init; } = "";
     public string? PluginLogPath { get; init; }
+    public bool HasLogOutputMatch { get; init; }
+    public string? RawLogExcerpt { get; init; }
+    public string? IssueDetail { get; init; }
+    public string? IssueFixHint { get; init; }
 }
 
 public sealed record BepInExStatus

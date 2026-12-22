@@ -43,10 +43,19 @@ public sealed class App : Application
 
             SetupTrayIcon(desktop, window, vm);
 
-            if (desktop.Args?.Contains("--minimized", StringComparer.OrdinalIgnoreCase) == true)
-                window.Hide();
+            var qaDir = QaScreenshotRunner.TryGetOutputDir(desktop.Args);
+            if (!string.IsNullOrWhiteSpace(qaDir))
+            {
+                window.Opened += async (_, _) =>
+                    await QaScreenshotRunner.RunAsync(desktop, window, vm, qaDir);
+            }
+            else
+            {
+                if (desktop.Args?.Contains("--minimized", StringComparer.OrdinalIgnoreCase) == true)
+                    window.Hide();
 
-            _ = vm.InitializeAsync();
+                _ = vm.InitializeAsync();
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

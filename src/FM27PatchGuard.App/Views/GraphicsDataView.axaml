@@ -4,285 +4,367 @@
              xmlns:models="using:FM27PatchGuard.Core.Models"
              x:Class="FM27PatchGuard.App.Views.GraphicsDataView"
              x:DataType="vm:MainWindowViewModel">
-  <StackPanel Spacing="18">
-    <Grid ColumnDefinitions="*,Auto">
+  <Grid RowDefinitions="Auto,Auto,*">
+    <!-- Sticky Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
       <StackPanel Spacing="2">
-        <TextBlock Classes="section-title" Text="Graphics &amp; Editor Data"/>
-        <TextBlock Text="Validate config.xml integrity, fix nested packs, preview assets by UID, clear caches, and toggle .fmf files."
-                   Foreground="{StaticResource TextSecondary}"/>
+        <TextBlock Classes="page-title" Text="Graphics &amp; Data"/>
+        <TextBlock Classes="page-sub" Text="Manage packs, skins, editor .fmf files, UID overrides, caches, and config.xml integrity."/>
       </StackPanel>
-      <Button Grid.Column="1" Classes="secondary" Content="Measure Pack Sizes"
-              Command="{Binding MeasureGraphicsSizesCommand}" IsEnabled="{Binding !IsMeasuringSizes}"/>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="ghost" Content="Open Folder" Command="{Binding OpenGraphicsFolderCommand}"/>
+        <Button Classes="secondary" Content="Measure Sizes"
+                Command="{Binding MeasureGraphicsSizesCommand}" IsEnabled="{Binding !IsMeasuringSizes}"/>
+      </StackPanel>
     </Grid>
 
-    <!-- Power Tools Row: Cache + config.xml generator -->
-    <Grid ColumnDefinitions="*,*">
-      <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="card-label" Text="FM27 UI &amp; SKIN CACHE"/>
-            <TextBlock Text="{Binding CacheSummary}" FontSize="14" FontWeight="SemiBold"/>
-            <TextBlock Text="Safe to clear anytime FM27 is closed after installing skins or graphics."
-                       FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
-          </StackPanel>
-          <Button Grid.Column="1" Classes="secondary" Content="Clear Cache" VerticalAlignment="Center"
-                  Command="{Binding ClearFm27CacheCommand}"/>
-        </Grid>
-      </Border>
+    <!-- Sub-tab Bar -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="0,0,0,12">
+      <Button Classes="chip" Classes.active="{Binding IsGraphicsPacksSubTab}" Content="Packs &amp; Skins"
+              Command="{Binding SelectGraphicsSubTabCommand}" CommandParameter="0"/>
+      <Button Classes="chip" Classes.active="{Binding IsGraphicsEditorSubTab}" Content="Editor Data (.fmf)"
+              Command="{Binding SelectGraphicsSubTabCommand}" CommandParameter="1"/>
+      <Button Classes="chip" Classes.active="{Binding IsGraphicsLookupSubTab}" Content="Lookup &amp; Override"
+              Command="{Binding SelectGraphicsSubTabCommand}" CommandParameter="2"/>
+      <Button Classes="chip" Classes.active="{Binding IsGraphicsAuditSubTab}" Content="Audit &amp; Cache"
+              Command="{Binding SelectGraphicsSubTabCommand}" CommandParameter="3"/>
+    </StackPanel>
 
-      <Border Grid.Column="1" Classes="card" Margin="7,0,0,0">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="card-label" Text="GENERATE CONFIG.XML FOR LOOSE PNGS"/>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <ComboBox ItemsSource="{Binding ConfigMappingKinds}" SelectedItem="{Binding SelectedConfigMappingKind}" MinWidth="170">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:GraphicsMappingKind">
-                  <TextBlock Text="{Binding}"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <Button Classes="secondary" Content="Choose Folder..." Click="OnGenerateConfigXmlClick"/>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </Grid>
-
-    <!-- Single-Asset Override & Skin Inspector -->
-    <Grid ColumnDefinitions="*,*">
-      <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="card-label" Text="SINGLE-ASSET OVERRIDE (_00_PATCHGUARD_OVERRIDES)"/>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBox Text="{Binding OverrideUid}" Watermark="UID (e.g. 29179241)" MinWidth="135"/>
-            <ComboBox ItemsSource="{Binding ConfigMappingKinds}" SelectedItem="{Binding OverrideMappingKind}" MinWidth="145">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:GraphicsMappingKind">
-                  <TextBlock Text="{Binding}"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <Button Classes="primary" Content="Pick Image..." Click="OnInstallOverrideClick"/>
-          </StackPanel>
-          <TextBlock Text="{Binding OverrideStatusText}" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
-        </StackPanel>
-      </Border>
-
-      <Border Grid.Column="1" Classes="card" Margin="7,0,0,0">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="card-label" Text="INSTALLED SKINS"/>
-          <ItemsControl ItemsSource="{Binding Skins}" IsVisible="{Binding HasSkins}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:SkinPackageRowViewModel">
-                <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10,7" Margin="0,0,0,6"
-                        BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                  <Grid ColumnDefinitions="*,Auto,Auto">
-                    <StackPanel Spacing="1" Margin="0,0,8,0">
-                      <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12"/>
-                      <TextBlock Text="{Binding MetaText}" FontSize="10" Foreground="{StaticResource TextMuted}"/>
-                    </StackPanel>
-                    <Border Grid.Column="1" Classes="pill" Background="{Binding StateBg}" Margin="0,0,8,0">
-                      <TextBlock Text="{Binding StateText}" FontSize="10" FontWeight="Bold" Foreground="{Binding StateColor}"/>
-                    </Border>
-                    <Button Grid.Column="2" Classes="secondary" Content="Activate + Clear Cache" Padding="8,4" FontSize="10"
-                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ActivateSkinAndClearCacheCommand}"
-                            CommandParameter="{Binding}"/>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Text="No custom skins installed in your FM27 skins folder."
-                     IsVisible="{Binding !HasSkins}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-        </StackPanel>
-      </Border>
-    </Grid>
-
-    <!-- Graphics Packs -->
-    <Border Classes="card">
-      <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="card-label" Text="CUSTOM GRAPHICS PACKS"/>
-          <TextBlock Grid.Column="1" Text="{Binding GraphicsSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-        </Grid>
-        <ItemsControl ItemsSource="{Binding GraphicsPacks}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:GraphicsPackRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,10" Margin="0,0,0,8"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="*,105,105,155,Auto,Auto">
-                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Category}" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding ConfigText}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                  <Button Grid.Column="4" Classes="primary" Content="Fix Nesting" Padding="10,4" FontSize="11" Margin="0,0,8,0"
-                          IsVisible="{Binding CanFixDoubleNest}"
-                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FixDoubleNestedPackCommand}"
-                          CommandParameter="{Binding}"/>
-                  <Border Grid.Column="5" Classes="pill" Background="{Binding StatusBg}">
-                    <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusColor}"/>
-                  </Border>
+    <Panel Grid.Row="2">
+      <!-- 0: Packs & Skins -->
+      <ScrollViewer IsVisible="{Binding IsGraphicsPacksSubTab}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Margin="0,0,14,24">
+          <Border Classes="panel">
+            <StackPanel>
+              <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="card-label" Text="Custom graphics packs" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding GraphicsSummary}" FontSize="11.5" Foreground="{StaticResource TextSecondary}"/>
                 </Grid>
               </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
 
-    <!-- Asset UID Lookup & Preview -->
-    <Border Classes="card">
-      <StackPanel Spacing="10">
-        <TextBlock Classes="card-label" Text="ASSET UID LOOKUP &amp; THUMBNAIL PREVIEW"/>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox Grid.Column="0" Text="{Binding AssetLookupUid}" Watermark="Enter numeric UID (e.g. 29179241)..." Margin="0,0,8,0"/>
-          <Button Grid.Column="1" Classes="primary" Content="Search UID" Command="{Binding LookupAssetByUidCommand}"/>
-        </Grid>
-        <TextBlock Text="{Binding AssetLookupStatus}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+              <Border Padding="14,8" Background="{StaticResource BgElevated}"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1"
+                      IsVisible="{Binding GraphicsPacks.Count}">
+                <Grid ColumnDefinitions="*,110,90,140,170">
+                  <TextBlock Grid.Column="0" Classes="col-header" Text="Pack"/>
+                  <TextBlock Grid.Column="1" Classes="col-header" Text="Category"/>
+                  <TextBlock Grid.Column="2" Classes="col-header" Text="Config"/>
+                  <TextBlock Grid.Column="3" Classes="col-header" Text="Size"/>
+                  <TextBlock Grid.Column="4" Classes="col-header" Text="Status" HorizontalAlignment="Right"/>
+                </Grid>
+              </Border>
 
-        <ItemsControl ItemsSource="{Binding AssetLookupMatches}" IsVisible="{Binding HasAssetMatches}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:GraphicsAssetMatchRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="8" Padding="10" Margin="0,0,10,10" Width="170"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <StackPanel Spacing="6">
-                  <Border Background="#0D1117" CornerRadius="6" Height="110" ClipToBounds="True">
-                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="4"/>
-                  </Border>
-                  <TextBlock Text="{Binding PackName}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding Category}" FontSize="10" Foreground="{StaticResource AccentGold}"/>
-                  <TextBlock Text="{Binding SizeText}" FontSize="10" Foreground="{StaticResource TextMuted}"/>
+              <ItemsControl ItemsSource="{Binding GraphicsPacks}" IsVisible="{Binding GraphicsPacks.Count}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GraphicsPackRowViewModel">
+                    <Border Classes="list-row">
+                      <Grid ColumnDefinitions="*,110,90,140,170">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,10,0">
+                          <Ellipse Width="7" Height="7" Fill="{Binding StatusDotColor}"/>
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Category}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding ConfigText}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <Button Classes="tonal" Content="Fix Nesting" Padding="10,4" FontSize="11"
+                                  IsVisible="{Binding CanFixDoubleNest}"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FixDoubleNestedPackCommand}"
+                                  CommandParameter="{Binding}"/>
+                          <Border Classes="pill" Background="{Binding StatusBg}">
+                            <TextBlock Text="{Binding StatusText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding StatusColor}"/>
+                          </Border>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Border Padding="14,18" IsVisible="{Binding !GraphicsPacks.Count}">
+                <TextBlock Text="No custom graphics packs found in your FM27 graphics folder."
+                           FontSize="12" Foreground="{StaticResource TextMuted}"/>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="panel">
+            <StackPanel>
+              <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                <TextBlock Classes="card-label" Text="Installed skins"/>
+              </Border>
+
+              <ItemsControl ItemsSource="{Binding Skins}" IsVisible="{Binding HasSkins}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SkinPackageRowViewModel">
+                    <Border Classes="list-row">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <StackPanel Spacing="1" Margin="0,0,10,0">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Width="7" Height="7" Fill="{Binding StatusDotColor}"/>
+                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12.5"/>
+                          </StackPanel>
+                          <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="{StaticResource TextMuted}" Margin="15,0,0,0"/>
+                        </StackPanel>
+                        <Border Grid.Column="1" Classes="pill" Background="{Binding StateBg}" Margin="0,0,10,0">
+                          <TextBlock Text="{Binding StateText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding StateColor}"/>
+                        </Border>
+                        <Button Grid.Column="2" Classes="secondary" Content="Activate + Clear Cache" Padding="10,5" FontSize="11.5"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ActivateSkinAndClearCacheCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Border Padding="14,16" IsVisible="{Binding !HasSkins}">
+                <TextBlock Text="No custom skins installed in your FM27 skins folder."
+                           FontSize="12" Foreground="{StaticResource TextMuted}"/>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!-- Old FM Leftover Graphics Cleanup (only when detected) -->
+          <Border Classes="panel" IsVisible="{Binding HasLeftoverFolders}">
+            <StackPanel>
+              <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="card-label" Text="Old Football Manager graphics"/>
+                  <TextBlock Text="Only the old version's 'graphics' folder is removed. Career saves are never touched."
+                             FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
                 </StackPanel>
               </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
+              <ItemsControl ItemsSource="{Binding LeftoverFolders}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LeftoverFolderRowViewModel">
+                    <Border Classes="list-row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding GameName}" FontWeight="SemiBold" FontSize="12.5"/>
+                          <TextBlock Text="{Binding FullPath}" Classes="mono" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="danger" Content="{Binding RemoveButtonText}"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteLeftoverFolderCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
 
-    <!-- Graphics Conflict & Missing-File Auditor -->
-    <Border Classes="card">
-      <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel Spacing="2">
-            <TextBlock Classes="card-label" Text="CONFLICT &amp; MISSING-FILE AUDITOR"/>
-            <TextBlock Text="{Binding GraphicsAuditSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-          </StackPanel>
-          <Button Grid.Column="1" Classes="primary" Content="Run Audit"
-                  Command="{Binding RunGraphicsAuditCommand}" IsEnabled="{Binding !IsAuditingGraphics}"/>
+      <!-- 1: Virtualized Editor Data (.fmf) -->
+      <Grid IsVisible="{Binding IsGraphicsEditorSubTab}" RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,10">
+          <TextBox Grid.Column="0" Text="{Binding EditorSearchText}"
+                   Watermark="Filter .fmf files (e.g. England, Germany, Realism)..." Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="1" Text="{Binding EditorSummary}" FontSize="11.5"
+                     Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+          <Button Grid.Column="2" Classes="secondary" Content="Enable All" Margin="0,0,6,0"
+                  Command="{Binding SetAllEditorFilesEnabledCommand}" CommandParameter="true"/>
+          <Button Grid.Column="3" Classes="secondary" Content="Disable All"
+                  Command="{Binding SetAllEditorFilesEnabledCommand}" CommandParameter="false"/>
         </Grid>
 
-        <ItemsControl ItemsSource="{Binding GraphicsCollisions}" IsVisible="{Binding HasGraphicsCollisions}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:GraphicsCollisionRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="10,8" Margin="0,0,0,6"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <TextBlock Text="{Binding Target}" Classes="mono" FontSize="11"/>
-                    <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="{StaticResource StatusWarn}"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Center" Margin="0,0,8,0">
-                    <Border Background="#0D1117" Width="56" Height="56" CornerRadius="4" ClipToBounds="True">
-                      <Image Source="{Binding WinnerThumb}" Stretch="Uniform"/>
-                    </Border>
-                    <TextBlock Text="Winner" FontSize="9" Foreground="{StaticResource StatusGood}" HorizontalAlignment="Center"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Center">
-                    <Border Background="#0D1117" Width="56" Height="56" CornerRadius="4" ClipToBounds="True">
-                      <Image Source="{Binding ShadowedThumb}" Stretch="Uniform"/>
-                    </Border>
-                    <TextBlock Text="Overridden" FontSize="9" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
-                  </StackPanel>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <Border Grid.Row="1" Classes="panel">
+          <Grid RowDefinitions="Auto,*">
+            <Border Grid.Row="0" Padding="14,8" Background="{StaticResource BgElevated}"
+                    BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,90,85,84">
+                <TextBlock Grid.Column="0" Classes="col-header" Text="File"/>
+                <TextBlock Grid.Column="1" Classes="col-header" Text="Size"/>
+                <TextBlock Grid.Column="2" Classes="col-header" Text="Status"/>
+                <TextBlock Grid.Column="3" Classes="col-header" Text="Action" HorizontalAlignment="Right" Margin="0,0,4,0"/>
+              </Grid>
+            </Border>
 
-        <ItemsControl ItemsSource="{Binding MissingGraphicsFiles}" IsVisible="{Binding HasMissingGraphicsFiles}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:MissingGraphicsRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="10,8" Margin="0,0,0,6"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="1">
-                    <TextBlock Text="{Binding PackName, StringFormat='{}{0} (broken config.xml entries)'}" FontWeight="SemiBold" FontSize="12"/>
-                    <TextBlock Text="{Binding SampleText}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                  </StackPanel>
-                  <Button Grid.Column="1" Classes="secondary" Content="{Binding MissingCount, StringFormat='Prune {0}'}"
-                          Padding="10,4" FontSize="11"
-                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).PruneBrokenMappingsCommand}"
-                          CommandParameter="{Binding}"/>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
+            <ListBox Grid.Row="1" Classes="flat" ItemsSource="{Binding EditorFiles}"
+                     Padding="0,0,0,16" ScrollViewer.VerticalScrollBarVisibility="Auto">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:EditorDataRowViewModel">
+                  <Border Classes="list-row">
+                    <Grid ColumnDefinitions="*,90,85,84">
+                      <TextBlock Grid.Column="0" Text="{Binding FileName}" FontSize="12.5"
+                                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                      <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="11.5"
+                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding StateText}" FontSize="11.5"
+                                 Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                      <Button Grid.Column="3" Classes="secondary" Content="{Binding ToggleLabel}"
+                              Padding="10,4" FontSize="11" MinWidth="70" HorizontalContentAlignment="Center"
+                              HorizontalAlignment="Right"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleEditorFileCommand}"
+                              CommandParameter="{Binding}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
 
-    <!-- Old FM Leftover Graphics Cleanup -->
-    <Border Classes="card" IsVisible="{Binding HasLeftoverFolders}">
-      <StackPanel Spacing="10">
-        <TextBlock Classes="card-label" Text="OLD FOOTBALL MANAGER GRAPHICS CLEANUP"/>
-        <TextBlock Text="Only the old version's 'graphics' folder is removed. Your 'games' saves are never touched."
-                   FontSize="12" Foreground="{StaticResource TextMuted}"/>
-        <ItemsControl ItemsSource="{Binding LeftoverFolders}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:LeftoverFolderRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="12,9" Margin="0,0,0,6"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+      <!-- 2: Asset Lookup & Single Override + config.xml Generator -->
+      <ScrollViewer IsVisible="{Binding IsGraphicsLookupSubTab}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Margin="0,0,14,24">
+          <Grid ColumnDefinitions="*,*">
+            <Border Grid.Column="0" Classes="card" Margin="0,0,7,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="card-label" Text="Single-asset override"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Text="{Binding OverrideUid}" Watermark="UID (e.g. 29179241)" MinWidth="135"/>
+                  <ComboBox ItemsSource="{Binding ConfigMappingKinds}" SelectedItem="{Binding OverrideMappingKind}" MinWidth="145">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="models:GraphicsMappingKind">
+                        <TextBlock Text="{Binding}"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Button Classes="tonal" Content="Pick Image..." Click="OnInstallOverrideClick"/>
+                </StackPanel>
+                <TextBlock Text="{Binding OverrideStatusText}" FontSize="11.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Classes="card" Margin="7,0,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="card-label" Text="Generate config.xml for loose PNGs"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ComboBox ItemsSource="{Binding ConfigMappingKinds}" SelectedItem="{Binding SelectedConfigMappingKind}" MinWidth="170">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="models:GraphicsMappingKind">
+                        <TextBlock Text="{Binding}"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Button Classes="secondary" Content="Choose Folder..." Click="OnGenerateConfigXmlClick"/>
+                </StackPanel>
+                <TextBlock Text="Scans a folder of UID-named PNGs and writes a clean FM27 config.xml."
+                           FontSize="11.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="card-label" Text="Asset UID lookup &amp; thumbnail preview"/>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Grid.Column="0" Text="{Binding AssetLookupUid}"
+                         Watermark="Enter numeric UID (e.g. 29179241)..." Margin="0,0,8,0"/>
+                <Button Grid.Column="1" Classes="primary" Content="Search UID" Command="{Binding LookupAssetByUidCommand}"/>
+              </Grid>
+              <TextBlock Text="{Binding AssetLookupStatus}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
+
+              <ItemsControl ItemsSource="{Binding AssetLookupMatches}" IsVisible="{Binding HasAssetMatches}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GraphicsAssetMatchRowViewModel">
+                    <Border Background="{StaticResource BgElevated}" CornerRadius="7" Padding="10" Margin="0,0,10,10" Width="168"
+                            BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                      <StackPanel Spacing="5">
+                        <Border Background="{StaticResource BgInset}" CornerRadius="5" Height="110" ClipToBounds="True">
+                          <Image Source="{Binding Thumbnail}" Stretch="Uniform" Margin="4"/>
+                        </Border>
+                        <TextBlock Text="{Binding PackName}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{StaticResource AccentPrimary}"/>
+                        <TextBlock Text="{Binding SizeText}" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- 3: Audit & Cache -->
+      <ScrollViewer IsVisible="{Binding IsGraphicsAuditSubTab}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Margin="0,0,14,24">
+          <Border Classes="card">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="card-label" Text="FM27 UI &amp; skin cache"/>
+                <TextBlock Text="{Binding CacheSummary}" FontSize="14" FontWeight="SemiBold"/>
+                <TextBlock Text="Safe to clear anytime FM27 is closed after installing skins or graphics."
+                           FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="secondary" Content="Clear Cache" VerticalAlignment="Center"
+                      Command="{Binding ClearFm27CacheCommand}"/>
+            </Grid>
+          </Border>
+
+          <Border Classes="panel">
+            <StackPanel>
+              <Border Padding="14,12" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding GameName}" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding FullPath}" Classes="mono" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                    <TextBlock Classes="card-label" Text="Conflict &amp; missing-file auditor"/>
+                    <TextBlock Text="{Binding GraphicsAuditSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
                   </StackPanel>
-                  <Button Grid.Column="1" Classes="secondary" Content="Remove Old Graphics"
-                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteLeftoverFolderCommand}"
-                          CommandParameter="{Binding}"/>
+                  <Button Grid.Column="1" Classes="primary" Content="Run Audit"
+                          Command="{Binding RunGraphicsAuditCommand}" IsEnabled="{Binding !IsAuditingGraphics}"/>
                 </Grid>
               </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
 
-    <!-- Editor Data -->
-    <Border Classes="card">
-      <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="card-label" Text="EDITOR DATA (.FMF)" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="1" Text="{Binding EditorSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-        </Grid>
-        <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,4">
-          <TextBox Grid.Column="0" Text="{Binding EditorSearchText}" Watermark="Filter .fmf files (e.g. England, Germany, Realism)..." Margin="0,0,8,0"/>
-          <Button Grid.Column="1" Classes="secondary" Content="Enable All" Command="{Binding SetAllEditorFilesEnabledCommand}" CommandParameter="true" Margin="0,0,6,0"/>
-          <Button Grid.Column="2" Classes="secondary" Content="Disable All" Command="{Binding SetAllEditorFilesEnabledCommand}" CommandParameter="false"/>
-        </Grid>
-        <ItemsControl ItemsSource="{Binding EditorFiles}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:EditorDataRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="10,7" Margin="0,0,0,5"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="*,90,90,Auto">
-                  <TextBlock Grid.Column="0" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding StateText}" FontSize="12" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                  <Button Grid.Column="3" Classes="secondary" Content="{Binding ToggleLabel}" Padding="10,4" FontSize="11"
-                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleEditorFileCommand}"
-                          CommandParameter="{Binding}"/>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Border>
-  </StackPanel>
+              <ItemsControl ItemsSource="{Binding GraphicsCollisions}" IsVisible="{Binding HasGraphicsCollisions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:GraphicsCollisionRowViewModel">
+                    <Border Classes="list-row">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                          <TextBlock Text="{Binding Target}" Classes="mono" FontSize="11.5"/>
+                          <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="{StaticResource StatusWarn}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Center" Margin="0,0,10,0">
+                          <Border Background="{StaticResource BgInset}" Width="54" Height="54" CornerRadius="5" ClipToBounds="True">
+                            <Image Source="{Binding WinnerThumb}" Stretch="Uniform"/>
+                          </Border>
+                          <TextBlock Text="Winner" FontSize="9.5" Foreground="{StaticResource StatusGood}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Center">
+                          <Border Background="{StaticResource BgInset}" Width="54" Height="54" CornerRadius="5" ClipToBounds="True">
+                            <Image Source="{Binding ShadowedThumb}" Stretch="Uniform"/>
+                          </Border>
+                          <TextBlock Text="Overridden" FontSize="9.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <ItemsControl ItemsSource="{Binding MissingGraphicsFiles}" IsVisible="{Binding HasMissingGraphicsFiles}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MissingGraphicsRowViewModel">
+                    <Border Classes="list-row">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding PackName, StringFormat='{}{0} (broken config.xml entries)'}" FontWeight="SemiBold" FontSize="12.5"/>
+                          <TextBlock Text="{Binding SampleText}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="secondary" Content="{Binding MissingCount, StringFormat='Prune {0}'}"
+                                Padding="10,4" FontSize="11"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).PruneBrokenMappingsCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Panel>
+  </Grid>
 </UserControl>

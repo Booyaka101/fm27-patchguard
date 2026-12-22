@@ -22,6 +22,7 @@ public sealed record PatchGuardInstallState
     public string? ActiveProfileName { get; init; }
     public Dictionary<string, string> SaveProfileBindings { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public BisectSession? ActiveBisect { get; init; }
+    public List<string> DismissedIssueKeys { get; init; } = [];
 }
 
 public sealed record PatchGuardState

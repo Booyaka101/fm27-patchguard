@@ -23,6 +23,8 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private bool _hasPendingModpackPreview;
     [ObservableProperty] private string _modpackStatusText = "Export your setup as a tiny .patchguard.json file to share with friends.";
 
+    public string SelectedSaveLabel => SelectedSave is null ? "Select a save above" : $"Selected save: {SelectedSave.FileName}";
+
     private void RefreshSaves(GameInstallation install, PatchGuardInstallState state)
     {
         var previousName = SelectedSave?.FileName;
@@ -39,6 +41,7 @@ public sealed partial class MainWindowViewModel
 
     partial void OnSelectedSaveChanged(SaveFileRowViewModel? value)
     {
+        OnPropertyChanged(nameof(SelectedSaveLabel));
         if (_install is not null)
             RefreshSnapshotList(_install, value?.FileName);
         if (value is not null && !string.IsNullOrWhiteSpace(value.Model.BoundProfileName))
@@ -65,12 +68,12 @@ public sealed partial class MainWindowViewModel
         {
             var snap = await _saveGuardService.CreateSnapshotAsync(_install, target.Model, SnapshotNote);
             SnapshotNote = "";
-            StatusMessage = $"Snapshot saved for {target.FileName} ({Core.Services.FileOperations.FormatBytes(snap.SizeBytes)}).";
+            ShowToast($"Snapshot saved for {target.FileName} ({Core.Services.FileOperations.FormatBytes(snap.SizeBytes)}).");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Snapshot failed: {ex.Message}";
+            ShowToast($"Snapshot failed: {ex.Message}", isError: true);
         }
         finally
         {
@@ -86,12 +89,34 @@ public sealed partial class MainWindowViewModel
         try
         {
             await _saveGuardService.RestoreSnapshotAsync(_install, row.Model);
-            StatusMessage = $"Restored {row.OriginalFileName} from snapshot (previous file saved as .pre-restore.bak).";
+            ShowToast($"Restored {row.OriginalFileName} from snapshot.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Restore failed: {ex.Message}";
+            ShowToast($"Restore failed: {ex.Message}", isError: true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportXboxSaveToLocalAsync(SaveFileRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy || !row.IsXboxCloud) return;
+        IsBusy = true;
+        StatusMessage = $"Exporting {row.FileName} to local .fm file...";
+        try
+        {
+            var outputPath = await _saveGuardService.ExportXboxSaveToLocalFmAsync(_install, row.Model);
+            ShowToast($"Exported {Path.GetFileName(outputPath)} to your local FM27 games folder.");
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Export failed: {ex.Message}", isError: true);
         }
         finally
         {
@@ -103,15 +128,24 @@ public sealed partial class MainWindowViewModel
     private async Task DeleteSaveSnapshotAsync(SaveSnapshotRowViewModel? row)
     {
         if (row is null || _install is null || IsBusy) return;
+        if (!row.IsConfirming)
+        {
+            row.IsConfirming = true;
+            ShowToast($"Click 'Confirm?' again within 4s to delete snapshot for {row.OriginalFileName}.", isWarning: true);
+            _ = ResetConfirmFlagAsync(() => row.IsConfirming = false);
+            return;
+        }
+
+        row.IsConfirming = false;
         try
         {
             await _saveGuardService.DeleteSnapshotAsync(_install, row.Model);
-            StatusMessage = $"Deleted snapshot for {row.OriginalFileName}.";
+            ShowToast($"Deleted snapshot for {row.OriginalFileName}.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not delete snapshot: {ex.Message}";
+            ShowToast($"Could not delete snapshot: {ex.Message}", isError: true);
         }
     }
 
@@ -182,6 +216,7 @@ public sealed partial class MainWindowViewModel
     {
         if (_install is null || _installState is null || _bepInExStatus is null) return;
         SelectedTabIndex = 6;
+        SavesSubTabIndex = 1;
         try
         {
             var preview = await _modpackService.InspectImportAsync(_install, filePath, _installState, _bepInExStatus, _rawCatalog);

@@ -207,8 +207,12 @@ public sealed class CrashDoctorService
         string sourceLabel,
         bool isNativeCrash)
     {
-        bool isSevere = isNativeCrash || ContainsAny(line, CrashMarkers);
-        bool isError = isSevere || ContainsAny(line, ErrorMarkers);
+        if (BepInExService.IsBenignLogLine(line))
+            return false;
+
+        bool isSelfIsolated = BepInExService.TryDescribeSelfIsolatedError(line, out _, out var isolatedDetail, out _);
+        bool isSevere = !isSelfIsolated && (isNativeCrash || ContainsAny(line, CrashMarkers));
+        bool isError = isSevere || isSelfIsolated || ContainsAny(line, ErrorMarkers);
         if (!isError)
             return false;
 
@@ -226,10 +230,12 @@ public sealed class CrashDoctorService
             UpsertSuspect(suspects, new CrashSuspect
             {
                 PluginName = plugin.Name,
-                Confidence = isSevere ? SuspectConfidence.High : SuspectConfidence.Medium,
-                PlainEnglishReason = isSevere
-                    ? $"{plugin.Name} appears directly in a crash or fatal error line in {sourceLabel}."
-                    : $"{plugin.Name} triggered an error in {sourceLabel}.",
+                Confidence = isSelfIsolated ? SuspectConfidence.Low : isSevere ? SuspectConfidence.High : SuspectConfidence.Medium,
+                PlainEnglishReason = isSelfIsolated
+                    ? isolatedDetail
+                    : isSevere
+                        ? $"{plugin.Name} appears directly in a crash or fatal error line in {sourceLabel}."
+                        : $"{plugin.Name} triggered an error in {sourceLabel}.",
                 EvidenceExcerpt = Truncate(line, 180),
                 CanDisablePlugin = plugin.IsEnabled
             });

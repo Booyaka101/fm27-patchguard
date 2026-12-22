@@ -47,12 +47,12 @@ public sealed partial class MainWindowViewModel
         {
             await _profileService.CaptureCurrentProfileAsync(_install, name);
             NewProfileName = "";
-            StatusMessage = $"Saved profile '{name}'.";
+            ShowToast($"Saved profile '{name}'.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not save profile: {ex.Message}";
+            ShowToast($"Could not save profile: {ex.Message}", isError: true);
         }
     }
 
@@ -63,31 +63,44 @@ public sealed partial class MainWindowViewModel
         try
         {
             await _profileService.CreateVanillaProfileAsync(_install);
-            StatusMessage = "Created 'Vanilla Clean' profile.";
+            ShowToast("Created 'Vanilla Clean' profile.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not create Vanilla Clean profile: {ex.Message}";
+            ShowToast($"Could not create Vanilla Clean profile: {ex.Message}", isError: true);
         }
+    }
+
+    [RelayCommand]
+    private async Task ApplyProfileRowAsync(ModProfileRowViewModel? row)
+    {
+        if (row is null) return;
+        await ApplyProfileByNameAsync(row.Name);
     }
 
     [RelayCommand]
     private async Task ApplySelectedProfileAsync()
     {
-        if (_install is null || IsBusy || string.IsNullOrWhiteSpace(SelectedProfileName))
+        if (string.IsNullOrWhiteSpace(SelectedProfileName)) return;
+        await ApplyProfileByNameAsync(SelectedProfileName);
+    }
+
+    private async Task ApplyProfileByNameAsync(string profileName)
+    {
+        if (_install is null || IsBusy || string.IsNullOrWhiteSpace(profileName))
             return;
 
         IsBusy = true;
         try
         {
-            var result = await _profileService.ApplyProfileAsync(_install, SelectedProfileName);
-            StatusMessage = $"Switched to '{result.ProfileName}' (changed {result.PluginsChanged} plugin, {result.EditorFilesChanged} .fmf, {result.SkinsChanged} skin).";
+            var result = await _profileService.ApplyProfileAsync(_install, profileName);
+            ShowToast($"Switched to '{result.ProfileName}' ({result.PluginsChanged} plugin, {result.EditorFilesChanged} .fmf, {result.SkinsChanged} skin).");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Profile switch failed: {ex.Message}";
+            ShowToast($"Profile switch failed: {ex.Message}", isError: true);
         }
         finally
         {
@@ -102,12 +115,12 @@ public sealed partial class MainWindowViewModel
         try
         {
             await _profileService.DeleteProfileAsync(_install, row.Name);
-            StatusMessage = $"Deleted profile '{row.Name}'.";
+            ShowToast($"Deleted profile '{row.Name}'.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not delete profile: {ex.Message}";
+            ShowToast($"Could not delete profile: {ex.Message}", isError: true);
         }
     }
 
@@ -123,11 +136,11 @@ public sealed partial class MainWindowViewModel
         try
         {
             var target = _launcherService.Launch(_install);
-            StatusMessage = $"Launching FM27 via {target.Description}...";
+            ShowToast($"Launching FM27 via {target.Description}...");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Failed to launch FM27: {ex.Message}";
+            ShowToast($"Failed to launch FM27: {ex.Message}", isError: true);
         }
     }
 }

@@ -17,6 +17,43 @@ public sealed partial class BepInExService
     [GeneratedRegex(@"\bv(\d+\.\d+(?:\.\d+)?)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SemanticVersionRegex();
 
+    [GeneratedRegex(@"([A-Za-z0-9_.\-]+)\s+(?:coupée après \d+ erreurs|disabled after \d+ errors)", RegexOptions.IgnoreCase)]
+    private static partial Regex SelfIsolatedWidgetRegex();
+
+    private sealed record ParsedLogEntry(
+        LogHealth Health,
+        string Summary,
+        string Version,
+        string? RawExcerpt = null,
+        string? Detail = null,
+        string? FixHint = null);
+
+    internal static bool IsBenignLogLine(string line)
+        => line.Contains("updater migration: NoUpdater", StringComparison.OrdinalIgnoreCase)
+           || line.Contains("] Perf :", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool TryDescribeSelfIsolatedError(
+        string line,
+        out string plainSummary,
+        out string detail,
+        out string fixHint)
+    {
+        var match = SelfIsolatedWidgetRegex().Match(line);
+        if (!match.Success)
+        {
+            plainSummary = "";
+            detail = "";
+            fixHint = "";
+            return false;
+        }
+
+        var widget = match.Groups[1].Value.Trim();
+        plainSummary = "Disabled 1 optional UI widget (plugin still active)";
+        detail = $"This plugin hit repeated UI errors on an optional widget ({widget}) and automatically disabled only that widget so the rest of the plugin keeps working.";
+        fixHint = "Safe to dismiss unless you notice a visual glitch. You can also inspect the plugin log or disable the plugin.";
+        return true;
+    }
+
     public BepInExService(ProcessGuardService processGuard)
     {
         _processGuard = processGuard;
@@ -109,8 +146,24 @@ public sealed partial class BepInExService
                 Severity = IssueSeverity.Error,
                 Code = "PLUGIN_LOG_ERROR",
                 Title = $"Plugin error in {plugin.Name}",
-                Detail = plugin.LogSummary,
-                FixHint = "Check the plugin log in the BepInEx Plugins tab or disable the plugin temporarily."
+                Detail = plugin.IssueDetail ?? plugin.LogSummary,
+                FixHint = plugin.IssueFixHint ?? "Inspect the plugin log or disable the plugin until it is updated.",
+                TargetPluginName = plugin.Name,
+                IssueKey = $"PLUGIN_LOG_ERROR:{plugin.Name}"
+            });
+        }
+
+        foreach (var plugin in plugins.Where(p => p.IsEnabled && p.LogHealth == LogHealth.Warning))
+        {
+            issues.Add(new DiagnosticIssue
+            {
+                Severity = IssueSeverity.Warning,
+                Code = "PLUGIN_LOG_WARNING",
+                Title = $"Warning in {plugin.Name}",
+                Detail = plugin.IssueDetail ?? plugin.LogSummary,
+                FixHint = plugin.IssueFixHint ?? "Safe to dismiss if the plugin works normally, or inspect the log / disable it.",
+                TargetPluginName = plugin.Name,
+                IssueKey = $"PLUGIN_LOG_WARNING:{plugin.Name}"
             });
         }
 
@@ -153,6 +206,84 @@ public sealed partial class BepInExService
         };
     }
 
+    public void RemoveConflictingVersionDll(GameInstallation install)
+    {
+        _processGuard.EnsureGameNotRunning();
+
+        var root = install.ResolvedPath;
+        var winhttp = Path.Combine(root, "winhttp.dll");
+        var version = Path.Combine(root, "version.dll");
+        if (!File.Exists(winhttp))
+            throw new InvalidOperationException("Cannot remove version.dll because winhttp.dll is missing.");
+        if (File.Exists(version))
+            File.Delete(version);
+    }
+
+    public string ReadPluginLinesFromLogOutput(string logOutputPath, string pluginName, int maxLines = 160)
+    {
+        if (!File.Exists(logOutputPath))
+            return "(BepInEx LogOutput.log not found)";
+
+        var stem = Path.GetFileNameWithoutExtension(pluginName);
+        var normalizedStem = NormalizeKey(stem);
+        var matchedDisplayNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hits = new List<string>();
+
+        try
+        {
+            using var fs = new FileStream(logOutputPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(fs);
+            int contextRemaining = 0;
+
+            while (reader.ReadLine() is { } line)
+            {
+                var loadMatch = LoadingLineRegex().Match(line);
+                if (loadMatch.Success)
+                {
+                    var loadedName = loadMatch.Groups[1].Value.Trim();
+                    var normLoaded = NormalizeKey(loadedName);
+                    if (normLoaded.Contains(normalizedStem, StringComparison.Ordinal)
+                        || normalizedStem.Contains(normLoaded, StringComparison.Ordinal))
+                    {
+                        matchedDisplayNames.Add(loadedName);
+                    }
+                }
+
+                bool isMatch = line.Contains(stem, StringComparison.OrdinalIgnoreCase)
+                               || matchedDisplayNames.Any(n => line.Contains(n, StringComparison.OrdinalIgnoreCase));
+
+                if (isMatch)
+                {
+                    hits.Add(line);
+                    if (line.Contains("[Error", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("[Warning", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("[Fatal", StringComparison.OrdinalIgnoreCase))
+                    {
+                        contextRemaining = 3;
+                    }
+                    else
+                    {
+                        contextRemaining = 0;
+                    }
+                }
+                else if (contextRemaining > 0)
+                {
+                    hits.Add(line);
+                    contextRemaining--;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            return $"(unable to read LogOutput.log: {ex.Message})";
+        }
+
+        if (hits.Count == 0)
+            return $"(no entries matching '{pluginName}' found in LogOutput.log)";
+
+        return string.Join(Environment.NewLine, hits.TakeLast(maxLines));
+    }
+
     public string ReadLogTail(string logPath, int maxLines = 120)
     {
         if (!File.Exists(logPath))
@@ -188,7 +319,7 @@ public sealed partial class BepInExService
     private static IEnumerable<PluginInfo> ScanPluginDir(
         string dir,
         bool isEnabled,
-        Dictionary<string, (LogHealth Health, string Summary, string Version)> logInfo)
+        Dictionary<string, ParsedLogEntry> logInfo)
     {
         if (!Directory.Exists(dir))
             yield break;
@@ -196,9 +327,10 @@ public sealed partial class BepInExService
         foreach (var sub in Directory.EnumerateDirectories(dir))
         {
             var name = Path.GetFileName(sub);
-            var (health, summary, version, pluginLog) = ResolvePluginHealth(name, sub, isEnabled, logInfo);
+            var resolved = ResolvePluginHealth(name, sub, isEnabled, logInfo);
+            var version = resolved.Version;
             if (string.IsNullOrWhiteSpace(version))
-                version = DetectFolderPluginVersion(sub, name, pluginLog);
+                version = DetectFolderPluginVersion(sub, name, resolved.PluginLog);
 
             yield return new PluginInfo
             {
@@ -206,10 +338,14 @@ public sealed partial class BepInExService
                 FullPath = sub,
                 IsEnabled = isEnabled,
                 IsSingleDll = false,
-                LogHealth = health,
-                LogSummary = summary,
+                LogHealth = resolved.Health,
+                LogSummary = resolved.Summary,
                 Version = version,
-                PluginLogPath = pluginLog
+                PluginLogPath = resolved.PluginLog,
+                HasLogOutputMatch = resolved.HasLogOutputMatch,
+                RawLogExcerpt = resolved.RawExcerpt,
+                IssueDetail = resolved.Detail,
+                IssueFixHint = resolved.FixHint
             };
         }
 
@@ -217,7 +353,8 @@ public sealed partial class BepInExService
         {
             var fileName = Path.GetFileName(dll);
             var stem = Path.GetFileNameWithoutExtension(dll);
-            var (health, summary, version, pluginLog) = ResolvePluginHealth(stem, dir, isEnabled, logInfo);
+            var resolved = ResolvePluginHealth(stem, dir, isEnabled, logInfo);
+            var version = resolved.Version;
             if (string.IsNullOrEmpty(version))
             {
                 try { version = FileVersionInfo.GetVersionInfo(dll).FileVersion ?? ""; } catch { }
@@ -228,22 +365,26 @@ public sealed partial class BepInExService
                 FullPath = dll,
                 IsEnabled = isEnabled,
                 IsSingleDll = true,
-                LogHealth = health,
-                LogSummary = summary,
+                LogHealth = resolved.Health,
+                LogSummary = resolved.Summary,
                 Version = version,
-                PluginLogPath = pluginLog
+                PluginLogPath = resolved.PluginLog,
+                HasLogOutputMatch = resolved.HasLogOutputMatch,
+                RawLogExcerpt = resolved.RawExcerpt,
+                IssueDetail = resolved.Detail,
+                IssueFixHint = resolved.FixHint
             };
         }
     }
 
-    private static (LogHealth Health, string Summary, string Version, string? PluginLog) ResolvePluginHealth(
+    private static (LogHealth Health, string Summary, string Version, string? PluginLog, bool HasLogOutputMatch, string? RawExcerpt, string? Detail, string? FixHint) ResolvePluginHealth(
         string pluginName,
         string dirToSearch,
         bool isEnabled,
-        Dictionary<string, (LogHealth Health, string Summary, string Version)> logInfo)
+        Dictionary<string, ParsedLogEntry> logInfo)
     {
         if (!isEnabled)
-            return (LogHealth.Unknown, "Disabled", "", null);
+            return (LogHealth.Unknown, "Disabled", "", null, false, null, null, null);
 
         string? sidecarLog = null;
         if (Directory.Exists(dirToSearch))
@@ -258,6 +399,10 @@ public sealed partial class BepInExService
         var health = LogHealth.Unknown;
         var summary = "No log output yet";
         var version = "";
+        bool hasLogOutputMatch = false;
+        string? rawExcerpt = null;
+        string? detail = null;
+        string? fixHint = null;
 
         var normalized = NormalizeKey(pluginName);
         foreach (var kvp in logInfo)
@@ -268,6 +413,10 @@ public sealed partial class BepInExService
                 health = kvp.Value.Health;
                 summary = kvp.Value.Summary;
                 version = kvp.Value.Version;
+                rawExcerpt = kvp.Value.RawExcerpt;
+                detail = kvp.Value.Detail;
+                fixHint = kvp.Value.FixHint;
+                hasLogOutputMatch = true;
                 break;
             }
         }
@@ -279,15 +428,17 @@ public sealed partial class BepInExService
             {
                 health = sHealth;
                 summary = sSummary;
+                detail = null;
+                fixHint = null;
             }
         }
 
-        return (health, summary, version, sidecarLog);
+        return (health, summary, version, sidecarLog, hasLogOutputMatch, rawExcerpt, detail, fixHint);
     }
 
-    private static Dictionary<string, (LogHealth Health, string Summary, string Version)> ParseLogOutput(string logPath)
+    private static Dictionary<string, ParsedLogEntry> ParseLogOutput(string logPath)
     {
-        var map = new Dictionary<string, (LogHealth Health, string Summary, string Version)>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, ParsedLogEntry>(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(logPath))
             return map;
 
@@ -303,16 +454,38 @@ public sealed partial class BepInExService
                     var name = loadMatch.Groups[1].Value.Trim();
                     var ver = loadMatch.Groups[2].Value.Trim();
                     if (!map.ContainsKey(name))
-                        map[name] = (LogHealth.Healthy, $"Loaded {ver}", ver);
+                        map[name] = new ParsedLogEntry(LogHealth.Healthy, $"Loaded {ver}", ver);
                     continue;
                 }
 
-                if (line.Contains("[Error", StringComparison.OrdinalIgnoreCase) || line.Contains("[Fatal", StringComparison.OrdinalIgnoreCase))
+                if (IsBenignLogLine(line))
+                    continue;
+
+                if (line.Contains("[Fatal", StringComparison.OrdinalIgnoreCase))
                 {
                     foreach (var key in map.Keys.ToArray())
                     {
                         if (line.Contains(key, StringComparison.OrdinalIgnoreCase))
-                            map[key] = (LogHealth.Error, Truncate(line, 120), map[key].Version);
+                            map[key] = new ParsedLogEntry(LogHealth.Error, Truncate(line, 120), map[key].Version, line);
+                    }
+                }
+                else if (line.Contains("[Error", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool isSelfIsolated = TryDescribeSelfIsolatedError(line, out var plainSummary, out var detail, out var fixHint);
+                    foreach (var key in map.Keys.ToArray())
+                    {
+                        if (!line.Contains(key, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        if (isSelfIsolated)
+                        {
+                            if (map[key].Health < LogHealth.Error)
+                                map[key] = new ParsedLogEntry(LogHealth.Warning, plainSummary, map[key].Version, line, detail, fixHint);
+                        }
+                        else
+                        {
+                            map[key] = new ParsedLogEntry(LogHealth.Error, Truncate(line, 120), map[key].Version, line);
+                        }
                     }
                 }
                 else if (line.Contains("[Warning", StringComparison.OrdinalIgnoreCase))
@@ -320,7 +493,7 @@ public sealed partial class BepInExService
                     foreach (var key in map.Keys.ToArray())
                     {
                         if (line.Contains(key, StringComparison.OrdinalIgnoreCase) && map[key].Health < LogHealth.Warning)
-                            map[key] = (LogHealth.Warning, Truncate(line, 120), map[key].Version);
+                            map[key] = new ParsedLogEntry(LogHealth.Warning, Truncate(line, 120), map[key].Version, line);
                     }
                 }
             }
