@@ -3,108 +3,117 @@
              xmlns:vm="using:FM27PatchGuard.App.ViewModels"
              x:Class="FM27PatchGuard.App.Views.CatalogView"
              x:DataType="vm:MainWindowViewModel">
-  <StackPanel Spacing="18">
-    <Grid ColumnDefinitions="*,Auto">
-      <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,16,0">
-        <TextBlock Classes="section-title" Text="Curated Mod Catalog"/>
-        <TextBlock Text="23 verified FM27 plugins, skins, tools, and megapacks. Installed items are detected automatically."
-                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
+  <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <!-- Sticky Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+      <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,14,0">
+        <TextBlock Classes="page-title" Text="Mod Catalog"/>
+        <TextBlock Classes="page-sub" Text="{Binding CatalogSummary}"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="secondary" Content="Check for Updates"
+        <Button Classes="secondary" Content="Check Updates"
                 Command="{Binding RefreshCatalogCommand}" IsEnabled="{Binding !IsCatalogLoading}"/>
-        <Button Classes="primary" Content="Install Starter Stack"
-                Command="{Binding InstallStarterStackCommand}" IsEnabled="{Binding !IsDownloading}"/>
+        <Button Classes="primary" Content="{Binding StarterStackButtonText}"
+                Command="{Binding InstallStarterStackCommand}"
+                IsEnabled="{Binding !IsDownloading}"/>
       </StackPanel>
     </Grid>
 
-    <!-- Download Progress Card -->
-    <Border Classes="card" IsVisible="{Binding IsDownloading}" BorderBrush="{StaticResource AccentGold}">
-      <StackPanel Spacing="8">
-        <TextBlock Classes="card-label" Text="DOWNLOAD &amp; INSTALL PROGRESS"/>
-        <TextBlock Text="{Binding DownloadStatusText}" FontWeight="SemiBold"/>
-        <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadPercent}" Height="8"/>
+    <!-- Download Progress Bar -->
+    <Border Grid.Row="1" Classes="card" Margin="0,0,0,12" IsVisible="{Binding IsDownloading}"
+            BorderBrush="{StaticResource AccentPrimaryBorder}">
+      <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0" Text="{Binding DownloadStatusText}" FontSize="12.5" FontWeight="SemiBold"/>
+          <TextBlock Grid.Column="1" Text="{Binding DownloadPercent, StringFormat='{}{0:0}%'}"
+                     FontSize="12" Foreground="{StaticResource AccentPrimary}" FontWeight="SemiBold"/>
+        </Grid>
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadPercent}" Height="6"/>
       </StackPanel>
     </Border>
 
-    <!-- Filter & Search Bar -->
-    <Grid ColumnDefinitions="Auto,*">
-      <ItemsControl Grid.Column="0" ItemsSource="{Binding CatalogCategoryFilters}" Margin="0,0,12,0">
+    <!-- Sticky Filter & Search Bar -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,12">
+      <ItemsControl Grid.Column="0" ItemsSource="{Binding CatalogFilters}" Margin="0,0,6,0">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" Spacing="6"/>
+            <StackPanel Orientation="Horizontal" Spacing="5"/>
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <Button Classes="secondary" Content="{Binding}" Padding="11,6" FontSize="12"
+          <DataTemplate x:DataType="vm:CatalogFilterItemViewModel">
+            <Button Classes="chip" Classes.active="{Binding IsSelected}" Content="{Binding DisplayText}"
                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SetCatalogCategoryCommand}"
-                    CommandParameter="{Binding}"/>
+                    CommandParameter="{Binding Key}"/>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <TextBox Grid.Column="1" Text="{Binding CatalogSearchText}" Watermark="Search mods, authors, or packs..."/>
+
+      <Button Grid.Column="1" Classes="chip" Classes.active="{Binding ShowUpdatesOnly}" Content="Updates Only"
+              Margin="0,0,10,0" Command="{Binding ToggleUpdatesOnlyCommand}"/>
+
+      <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
+        <TextBox Grid.Column="0" Text="{Binding CatalogSearchText}" Watermark="Search mods, authors, or packs..."/>
+        <Button Grid.Column="1" Classes="ghost" Content="Clear" Margin="4,0,0,0"
+                IsVisible="{Binding HasCatalogSearch}" Command="{Binding ClearCatalogSearchCommand}"/>
+      </Grid>
     </Grid>
 
-    <Border Classes="card">
-      <StackPanel Spacing="12">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="card-label" Text="AVAILABLE MODS &amp; GRAPHICS PACKS"/>
-          <TextBlock Grid.Column="1" Text="{Binding CatalogSummary}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-        </Grid>
-
-        <ItemsControl ItemsSource="{Binding CatalogMods}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:CatalogModRowViewModel">
-              <Border Background="{StaticResource BgElevated}" CornerRadius="8" Padding="14,12" Margin="0,0,0,10"
-                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,14,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"/>
-                      <Border Classes="pill" Background="{StaticResource AccentGoldSoft}" IsVisible="{Binding IsStarterStack}">
-                        <TextBlock Text="Starter Stack" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentGold}"/>
-                      </Border>
-                      <Border Classes="pill" Background="#142338">
-                        <TextBlock Text="{Binding Category}" FontSize="10" Foreground="#79C0FF"/>
-                      </Border>
-                      <Border Classes="pill" Background="{Binding StateBg}">
-                        <TextBlock Text="{Binding StateText}" FontSize="10" FontWeight="Bold" Foreground="{Binding StateColor}"/>
-                      </Border>
+    <!-- Scrollable Hairline Catalog Table -->
+    <Border Grid.Row="3" Classes="panel">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding CatalogMods}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CatalogModRowViewModel">
+                <Border Classes="list-row">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Ellipse Width="7" Height="7" Fill="{Binding StatusDotColor}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                        <Border Classes="pill" Background="{StaticResource AccentPrimarySoft}" IsVisible="{Binding IsStarterStack}">
+                          <TextBlock Text="Starter" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentPrimary}"/>
+                        </Border>
+                        <Border Classes="pill" Background="{Binding StateBg}" IsVisible="{Binding IsInstalled}">
+                          <TextBlock Text="{Binding StateText}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding StateColor}"/>
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource TextSecondary}"
+                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{Binding MetaLine}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                        <TextBlock Text="{Binding CompatNote}" IsVisible="{Binding HasCompatNote}" FontSize="11" Foreground="{StaticResource StatusWarn}"/>
+                      </StackPanel>
                     </StackPanel>
-                    <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
-                    <StackPanel Orientation="Horizontal" Spacing="14">
-                      <TextBlock Text="{Binding Author, StringFormat='By {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                      <TextBlock Text="{Binding InstalledVersionText, StringFormat='Installed: {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                      <TextBlock Text="{Binding LatestVersionText, StringFormat='Latest: {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                      <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <Button Classes="primary" Content="{Binding ActionLabel}"
+                              IsVisible="{Binding IsPrimaryAction}"
+                              MinWidth="112" HorizontalContentAlignment="Center"
+                              IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
+                              CommandParameter="{Binding}"/>
+                      <Button Classes="secondary" Content="{Binding ActionLabel}"
+                              IsVisible="{Binding !IsPrimaryAction}"
+                              MinWidth="112" HorizontalContentAlignment="Center"
+                              IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
+                              CommandParameter="{Binding}"/>
                     </StackPanel>
-                    <TextBlock Text="{Binding CompatNote}" IsVisible="{Binding HasCompatNote}" FontSize="10" Foreground="{StaticResource TextMuted}"/>
-                  </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
 
-                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Button Classes="primary" Content="{Binding ActionLabel}"
-                            IsVisible="{Binding IsPrimaryAction}"
-                            MinWidth="128" HorizontalContentAlignment="Center"
-                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
-                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
-                            CommandParameter="{Binding}"/>
-                    <Button Classes="secondary" Content="{Binding ActionLabel}"
-                            IsVisible="{Binding !IsPrimaryAction}"
-                            MinWidth="128" HorizontalContentAlignment="Center"
-                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
-                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
-                            CommandParameter="{Binding}"/>
-                  </StackPanel>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <TextBlock Text="No matching mods found for this filter."
-                   IsVisible="{Binding !CatalogMods.Count}" FontSize="12" Foreground="{StaticResource TextMuted}"/>
-      </StackPanel>
+          <Border Padding="16,24" IsVisible="{Binding !CatalogMods.Count}">
+            <TextBlock Text="No matching mods found for this filter."
+                       FontSize="12.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
     </Border>
-  </StackPanel>
+  </Grid>
 </UserControl>

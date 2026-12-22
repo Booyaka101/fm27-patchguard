@@ -27,6 +27,8 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private bool _hasGraphicsCollisions;
     [ObservableProperty] private bool _hasMissingGraphicsFiles;
 
+    partial void OnIsAuditingGraphicsChanged(bool value) => OnPropertyChanged(nameof(IsAnyOperationBusy));
+
     // Foot-Free CA live controls
     [ObservableProperty] private bool _footCaInstalled;
     [ObservableProperty] private string _footCaMode = "mild";
@@ -78,11 +80,11 @@ public sealed partial class MainWindowViewModel
         try
         {
             var saved = _pluginConfigService.WriteFootCaFreeConfig(_install, FootCaMode, FootCaScope);
-            StatusMessage = $"Saved Foot-Free CA config: mode={saved.Mode}, scope={saved.Scope} (hot-reloads in ~1s).";
+            ShowToast($"Saved Foot-Free CA config: mode={saved.Mode}, scope={saved.Scope} (hot-reloads ~1s).");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not save Foot-Free CA config: {ex.Message}";
+            ShowToast($"Could not save Foot-Free CA config: {ex.Message}", isError: true);
         }
     }
 
@@ -93,11 +95,11 @@ public sealed partial class MainWindowViewModel
         try
         {
             var saved = _pluginConfigService.SetBepInExConsoleEnabled(_install, BepInExConsoleEnabled);
-            StatusMessage = $"BepInEx console window {(saved.IsEnabled ? "enabled" : "hidden")} (applies on next FM27 launch).";
+            ShowToast($"BepInEx console window {(saved.IsEnabled ? "enabled" : "hidden")} (applies next launch).");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not update BepInEx.cfg: {ex.Message}";
+            ShowToast($"Could not update BepInEx.cfg: {ex.Message}", isError: true);
         }
     }
 
@@ -109,11 +111,11 @@ public sealed partial class MainWindowViewModel
         {
             var (deleted, freed) = _cacheService.ClearCache();
             RefreshPluginConfigAndCache(_install);
-            StatusMessage = $"Cleared FM27 cache: deleted {deleted:N0} file(s), freed {FileOperations.FormatBytes(freed)}.";
+            ShowToast($"Cleared FM27 cache: {deleted:N0} file(s), freed {FileOperations.FormatBytes(freed)}.");
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not clear cache: {ex.Message}";
+            ShowToast($"Could not clear cache: {ex.Message}", isError: true);
         }
     }
 
@@ -183,15 +185,24 @@ public sealed partial class MainWindowViewModel
     private async Task DeleteLeftoverFolderAsync(LeftoverFolderRowViewModel? row)
     {
         if (row is null || _install is null || IsBusy) return;
+        if (!row.IsConfirming)
+        {
+            row.IsConfirming = true;
+            ShowToast($"Click 'Confirm Remove?' again within 4s to delete old {row.GameName} graphics (saves untouched).", isWarning: true);
+            _ = ResetConfirmFlagAsync(() => row.IsConfirming = false);
+            return;
+        }
+
+        row.IsConfirming = false;
         try
         {
             _graphicsService.DeleteLeftoverGraphicsFolder(row.Model, _install);
-            StatusMessage = $"Removed old graphics folder for {row.GameName} (saves untouched).";
+            ShowToast($"Removed old graphics folder for {row.GameName} (saves untouched).");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not remove {row.GameName} graphics: {ex.Message}";
+            ShowToast($"Could not remove {row.GameName} graphics: {ex.Message}", isError: true);
         }
     }
 

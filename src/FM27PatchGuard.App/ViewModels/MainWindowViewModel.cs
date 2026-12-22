@@ -53,6 +53,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private IReadOnlyList<SkinInfo> _rawSkins = [];
     private IReadOnlyList<DiagnosticIssue> _allIssues = [];
     private CancellationTokenSource? _measureCts;
+    private DispatcherTimer? _processTimer;
+    private DispatcherTimer? _toastTimer;
     private bool _preferencesLoaded;
 
     public ObservableCollection<GameInstallation> Installations { get; } = [];
@@ -71,10 +73,36 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _statusMessage = "Initializing...";
     [ObservableProperty] private bool _isGameRunning;
     [ObservableProperty] private string _gameProcessLabel = "FM27 Closed";
-    [ObservableProperty] private string _gameProcessColor = "#2EA043";
+    [ObservableProperty] private string _gameProcessColor = "#22C55E";
     [ObservableProperty] private string _appVersionLabel = "v1.0.0  |  MIT License";
     [ObservableProperty] private string _appUpdateBanner = "";
     [ObservableProperty] private bool _hasAppUpdate;
+
+    // Live sidebar badges & shell state
+    [ObservableProperty] private int _sidebarBadgeIssues;
+    [ObservableProperty] private bool _hasSidebarIssues;
+    [ObservableProperty] private bool _sidebarBadgeDrift;
+    [ObservableProperty] private string _sidebarPluginsLabel = "";
+    [ObservableProperty] private string _sidebarGraphicsLabel = "";
+    [ObservableProperty] private int _sidebarManagedModsCount;
+    [ObservableProperty] private bool _hasManagedMods;
+    [ObservableProperty] private bool _isWatchersExpanded;
+    [ObservableProperty] private bool _isDragOver;
+
+    // Toast notification banner
+    [ObservableProperty] private bool _hasToast;
+    [ObservableProperty] private string _toastMessage = "";
+    [ObservableProperty] private string _toastAccent = "#22C55E";
+    [ObservableProperty] private string _toastBg = "#11261B";
+
+    // Sub-tabs for dense views
+    [ObservableProperty] private int _pluginsSubTabIndex;
+    [ObservableProperty] private int _graphicsSubTabIndex;
+    [ObservableProperty] private int _savesSubTabIndex;
+    [ObservableProperty] private int _diagnosticsSubTabIndex;
+
+    // Inline 2-click confirmations
+    [ObservableProperty] private bool _isConfirmingRestoreBackup;
 
     // Smart watcher banners & preferences
     [ObservableProperty] private bool _watchDownloadsFolder = true;
@@ -189,6 +217,63 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsSavesTab => SelectedTabIndex == 6;
     public bool IsDiagnosticsTab => SelectedTabIndex == 7;
 
+    public bool IsPluginsListSubTab => PluginsSubTabIndex == 0;
+    public bool IsPluginsConfigSubTab => PluginsSubTabIndex == 1;
+    public bool IsPluginsLogSubTab => PluginsSubTabIndex == 2;
+
+    public bool IsGraphicsPacksSubTab => GraphicsSubTabIndex == 0;
+    public bool IsGraphicsEditorSubTab => GraphicsSubTabIndex == 1;
+    public bool IsGraphicsLookupSubTab => GraphicsSubTabIndex == 2;
+    public bool IsGraphicsAuditSubTab => GraphicsSubTabIndex == 3;
+
+    public bool IsSavesListSubTab => SavesSubTabIndex == 0;
+    public bool IsModpacksSubTab => SavesSubTabIndex == 1;
+
+    public bool IsCrashDoctorSubTab => DiagnosticsSubTabIndex == 0;
+    public bool IsSupportBundleSubTab => DiagnosticsSubTabIndex == 1;
+
+    public bool CanLaunchFm27 => HasInstall && !IsGameRunning;
+    public string LaunchButtonText => IsGameRunning ? "FM27 Running" : "Launch FM27";
+    public bool IsAnyOperationBusy => IsBusy || IsCatalogLoading || IsDownloading || IsAuditingGraphics || IsMeasuringSizes;
+    public string RestoreBackupButtonText => IsConfirmingRestoreBackup ? "Confirm Restore?" : "Restore Backup";
+
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsAnyOperationBusy));
+    partial void OnIsMeasuringSizesChanged(bool value) => OnPropertyChanged(nameof(IsAnyOperationBusy));
+    partial void OnHasInstallChanged(bool value) => OnPropertyChanged(nameof(CanLaunchFm27));
+    partial void OnIsGameRunningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanLaunchFm27));
+        OnPropertyChanged(nameof(LaunchButtonText));
+    }
+    partial void OnIsConfirmingRestoreBackupChanged(bool value) => OnPropertyChanged(nameof(RestoreBackupButtonText));
+
+    partial void OnPluginsSubTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsPluginsListSubTab));
+        OnPropertyChanged(nameof(IsPluginsConfigSubTab));
+        OnPropertyChanged(nameof(IsPluginsLogSubTab));
+    }
+
+    partial void OnGraphicsSubTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsGraphicsPacksSubTab));
+        OnPropertyChanged(nameof(IsGraphicsEditorSubTab));
+        OnPropertyChanged(nameof(IsGraphicsLookupSubTab));
+        OnPropertyChanged(nameof(IsGraphicsAuditSubTab));
+    }
+
+    partial void OnSavesSubTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsSavesListSubTab));
+        OnPropertyChanged(nameof(IsModpacksSubTab));
+    }
+
+    partial void OnDiagnosticsSubTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsCrashDoctorSubTab));
+        OnPropertyChanged(nameof(IsSupportBundleSubTab));
+    }
+
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsOverviewTab));
@@ -242,6 +327,117 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             SelectedTabIndex = idx;
     }
 
+    [RelayCommand]
+    private void SelectPluginsSubTab(string indexText)
+    {
+        if (int.TryParse(indexText, out var idx))
+            PluginsSubTabIndex = idx;
+    }
+
+    [RelayCommand]
+    private void SelectGraphicsSubTab(string indexText)
+    {
+        if (int.TryParse(indexText, out var idx))
+            GraphicsSubTabIndex = idx;
+    }
+
+    [RelayCommand]
+    private void SelectSavesSubTab(string indexText)
+    {
+        if (int.TryParse(indexText, out var idx))
+            SavesSubTabIndex = idx;
+    }
+
+    [RelayCommand]
+    private void SelectDiagnosticsSubTab(string indexText)
+    {
+        if (int.TryParse(indexText, out var idx))
+            DiagnosticsSubTabIndex = idx;
+    }
+
+    [RelayCommand]
+    private void ToggleWatchersExpanded() => IsWatchersExpanded = !IsWatchersExpanded;
+
+    [RelayCommand]
+    private void DismissToast()
+    {
+        _toastTimer?.Stop();
+        HasToast = false;
+    }
+
+    public void ShowToast(string message, bool isError = false, bool isWarning = false)
+    {
+        StatusMessage = message;
+        ToastMessage = message;
+        ToastAccent = isError ? "#EF5350" : isWarning ? "#E5A93B" : "#22C55E";
+        ToastBg = isError ? "#2D1618" : isWarning ? "#2A2212" : "#11261B";
+        HasToast = true;
+
+        _toastTimer?.Stop();
+        if (!isError)
+        {
+            _toastTimer ??= CreateToastTimer();
+            _toastTimer.Start();
+        }
+    }
+
+    private DispatcherTimer CreateToastTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            HasToast = false;
+        };
+        return timer;
+    }
+
+    [RelayCommand]
+    private void OpenInstallFolder()
+    {
+        if (_install is null) return;
+        OpenFolderOrToast(_install.ResolvedPath, "FM27 install folder");
+    }
+
+    [RelayCommand]
+    private void OpenPluginsFolder()
+    {
+        if (_install is null) return;
+        OpenFolderOrToast(Path.Combine(_install.ResolvedPath, "BepInEx", "plugins"), "BepInEx plugins folder");
+    }
+
+    [RelayCommand]
+    private void OpenGraphicsFolder()
+    {
+        if (_install is null) return;
+        OpenFolderOrToast(Path.Combine(_install.UserDataPath, "graphics"), "FM27 graphics folder");
+    }
+
+    [RelayCommand]
+    private void OpenSavesFolder()
+    {
+        if (_install is null) return;
+        OpenFolderOrToast(Path.Combine(_install.UserDataPath, "games"), "FM27 saves folder");
+    }
+
+    private void OpenFolderOrToast(string path, string label)
+    {
+        if (!Directory.Exists(path))
+        {
+            ShowToast($"{label} does not exist yet: {path}", isWarning: true);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Could not open {label}: {ex.Message}", isError: true);
+        }
+    }
+
     public async Task InitializeAsync()
     {
         var globalState = await _stateStore.LoadAsync();
@@ -254,6 +450,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         if (WatchDownloadsFolder)
             _downloadsWatcher.Start();
+
+        _processTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _processTimer.Tick += (_, _) => UpdateProcessStatus();
+        _processTimer.Start();
 
         _ = CheckAppUpdateSilentlyAsync();
     }
@@ -486,8 +686,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _allIssues = issues.OrderByDescending(i => i.Severity).ToArray();
 
         DriftSummary = drift.Summary;
-        DriftColor = drift.GameBinaryChanged ? "#F85149" : drift.NeedsReapply ? "#D29922" : "#2EA043";
-        DriftBg = drift.GameBinaryChanged ? "#321617" : drift.NeedsReapply ? "#2E220D" : "#132A1C";
+        DriftColor = drift.GameBinaryChanged ? "#EF5350" : drift.NeedsReapply ? "#E5A93B" : "#22C55E";
+        DriftBg = drift.GameBinaryChanged ? "#2D1618" : drift.NeedsReapply ? "#2A2212" : "#11261B";
         RealNamesSummary = rn.Summary;
         FmExeHashText = fp.FmExeHash ?? "(not found)";
         GameAssemblyHashText = fp.GameAssemblyHash ?? "(not found)";
@@ -539,20 +739,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         DiagnosticReportText = _exporter.BuildSanitizedReport(install, fp, drift, rn, bep, packs, editors, _allIssues);
 
         KpiPatchStatus = drift.NeedsReapply ? "Drift" : "Clean";
-        KpiPatchColor = drift.GameBinaryChanged ? "#F85149" : drift.NeedsReapply ? "#D29922" : "#2EA043";
+        KpiPatchColor = drift.GameBinaryChanged ? "#EF5350" : drift.NeedsReapply ? "#E5A93B" : "#22C55E";
         KpiPatchSub = rn.IsApplied ? "Real Names active" : $"{rn.RemainingLicensingFileCount} licensing files";
 
         var enabledPlugins = bep.Plugins.Count(p => p.IsEnabled);
         KpiPluginCount = $"{enabledPlugins} / {bep.Plugins.Count}";
         KpiPluginSub = bep.KindLabel;
+        SidebarPluginsLabel = bep.Plugins.Count > 0 ? $"{enabledPlugins}/{bep.Plugins.Count}" : "";
 
         KpiGraphicsCount = packs.Count.ToString();
         KpiGraphicsSub = $"{editors.Count(e => e.IsEnabled)} editor .fmf active";
+        SidebarGraphicsLabel = packs.Count > 0 ? packs.Count.ToString() : "";
 
         var errors = _allIssues.Count(i => i.Severity == IssueSeverity.Error);
         var warnings = _allIssues.Count(i => i.Severity == IssueSeverity.Warning);
-        KpiIssueCount = (errors + warnings).ToString();
+        var totalIssues = errors + warnings;
+        KpiIssueCount = totalIssues.ToString();
         KpiIssueSub = errors > 0 ? $"{errors} error, {warnings} warning" : warnings > 0 ? $"{warnings} warning(s)" : "All checks clean";
+        SidebarBadgeIssues = totalIssues;
+        HasSidebarIssues = totalIssues > 0;
+        SidebarBadgeDrift = drift.NeedsReapply;
+        SidebarManagedModsCount = state.InstalledMods.Count;
+        HasManagedMods = SidebarManagedModsCount > 0;
 
         StatusMessage = $"Scanned {install.StorefrontLabel} install ({install.DetectedVersionLabel}).";
     }
@@ -566,12 +774,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var updated = _installState with { LastKnownFingerprint = _currentFingerprint };
             await _stateStore.UpdateInstallStateAsync(updated);
             _installState = updated;
-            StatusMessage = "Saved current build fingerprint as baseline.";
+            ShowToast("Saved current build fingerprint as baseline.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Failed to save baseline: {ex.Message}";
+            ShowToast($"Failed to save baseline: {ex.Message}", isError: true);
         }
     }
 
@@ -591,12 +799,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                     VanillaBackupPath = _backupService.GetBackupDirectory(_install)
                 });
             }
-            StatusMessage = $"Backup created: {manifest.Entries.Count} files verified.";
+            ShowToast($"Backup created: {manifest.Entries.Count} files verified.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Backup failed: {ex.Message}";
+            ShowToast($"Backup failed: {ex.Message}", isError: true);
         }
         finally
         {
@@ -608,22 +816,37 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private async Task RestoreBackupAsync()
     {
         if (_install is null || IsBusy) return;
+        if (!IsConfirmingRestoreBackup)
+        {
+            IsConfirmingRestoreBackup = true;
+            ShowToast("Click 'Confirm Restore?' again within 4s to overwrite game files from backup.", isWarning: true);
+            _ = ResetConfirmFlagAsync(() => IsConfirmingRestoreBackup = false);
+            return;
+        }
+
+        IsConfirmingRestoreBackup = false;
         IsBusy = true;
         StatusMessage = "Restoring files from verified backup...";
         try
         {
             var count = await _backupService.RestoreBackupAsync(_install);
-            StatusMessage = $"Restored {count} verified file(s) from backup.";
+            ShowToast($"Restored {count} verified file(s) from backup.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Restore failed: {ex.Message}";
+            ShowToast($"Restore failed: {ex.Message}", isError: true);
         }
         finally
         {
             IsBusy = false;
         }
+    }
+
+    private static async Task ResetConfirmFlagAsync(Action resetAction)
+    {
+        await Task.Delay(4000);
+        Dispatcher.UIThread.Post(resetAction);
     }
 
     public async Task ApplyRealNamesSourceAsync(string sourcePath)
@@ -673,12 +896,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             var target = !row.IsEnabled;
             _bepInExService.SetPluginEnabled(_install, row.Model, target);
-            StatusMessage = $"{row.Name} {(target ? "enabled" : "disabled")}.";
+            ShowToast($"{row.Name} {(target ? "enabled" : "disabled")}.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not toggle {row.Name}: {ex.Message}";
+            ShowToast($"Could not toggle {row.Name}: {ex.Message}", isError: true);
         }
     }
 
@@ -688,6 +911,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_bepInExStatus is null) return;
         SelectedLogTitle = "BepInEx LogOutput.log";
         LogViewerText = _bepInExService.ReadLogTail(_bepInExStatus.LogOutputPath, 160);
+        PluginsSubTabIndex = 2;
     }
 
     [RelayCommand]
@@ -696,6 +920,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (row?.Model.PluginLogPath is not { } path) return;
         SelectedLogTitle = $"{row.Name} Log";
         LogViewerText = _bepInExService.ReadLogTail(path, 160);
+        PluginsSubTabIndex = 2;
     }
 
     [RelayCommand]
@@ -837,17 +1062,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_install is null || row is null || IsBusy)
             return;
 
+        if (!row.IsConfirming)
+        {
+            row.IsConfirming = true;
+            ShowToast($"Click 'Confirm?' again within 4s to uninstall {row.Name}.", isWarning: true);
+            _ = ResetConfirmFlagAsync(() => row.IsConfirming = false);
+            return;
+        }
+
+        row.IsConfirming = false;
         IsBusy = true;
         StatusMessage = $"Uninstalling {row.Name}...";
         try
         {
             await _installer.UninstallAsync(_install, row.Model);
-            StatusMessage = $"Uninstalled {row.Name}.";
+            ShowToast($"Uninstalled {row.Name}.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Uninstall failed: {ex.Message}";
+            ShowToast($"Uninstall failed: {ex.Message}", isError: true);
         }
         finally
         {
@@ -902,12 +1136,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void UpdateProcessStatus()
     {
         IsGameRunning = _processGuard.IsGameRunning(out var pids);
-        GameProcessLabel = IsGameRunning ? $"FM27 Running (PID {pids[0]})" : "FM27 Closed";
-        GameProcessColor = IsGameRunning ? "#D29922" : "#2EA043";
+        GameProcessLabel = IsGameRunning ? $"FM27 Running ({pids[0]})" : "FM27 Closed";
+        GameProcessColor = IsGameRunning ? "#E5A93B" : "#22C55E";
     }
 
     public void Dispose()
     {
+        _processTimer?.Stop();
+        _toastTimer?.Stop();
         _downloadsWatcher.Dispose();
         _patchWatcher.Dispose();
         _measureCts?.Dispose();

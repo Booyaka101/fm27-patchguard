@@ -103,15 +103,24 @@ public sealed partial class MainWindowViewModel
     private async Task DeleteSaveSnapshotAsync(SaveSnapshotRowViewModel? row)
     {
         if (row is null || _install is null || IsBusy) return;
+        if (!row.IsConfirming)
+        {
+            row.IsConfirming = true;
+            ShowToast($"Click 'Confirm?' again within 4s to delete snapshot for {row.OriginalFileName}.", isWarning: true);
+            _ = ResetConfirmFlagAsync(() => row.IsConfirming = false);
+            return;
+        }
+
+        row.IsConfirming = false;
         try
         {
             await _saveGuardService.DeleteSnapshotAsync(_install, row.Model);
-            StatusMessage = $"Deleted snapshot for {row.OriginalFileName}.";
+            ShowToast($"Deleted snapshot for {row.OriginalFileName}.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Could not delete snapshot: {ex.Message}";
+            ShowToast($"Could not delete snapshot: {ex.Message}", isError: true);
         }
     }
 
@@ -182,6 +191,7 @@ public sealed partial class MainWindowViewModel
     {
         if (_install is null || _installState is null || _bepInExStatus is null) return;
         SelectedTabIndex = 6;
+        SavesSubTabIndex = 1;
         try
         {
             var preview = await _modpackService.InspectImportAsync(_install, filePath, _installState, _bepInExStatus, _rawCatalog);

@@ -13,7 +13,15 @@ public sealed partial class MainWindowViewModel
     private IReadOnlyList<CatalogModStatus> _rawCatalog = [];
 
     public ObservableCollection<CatalogModRowViewModel> CatalogMods { get; } = [];
-    public IReadOnlyList<string> CatalogCategoryFilters { get; } = ["All", "Starter Stack", "Plugins", "Graphics", "Skins", "Tools"];
+    public ObservableCollection<CatalogFilterItemViewModel> CatalogFilters { get; } =
+    [
+        new("All", "All", isSelected: true),
+        new("Starter Stack", "Starter"),
+        new("Plugins", "Plugins"),
+        new("Graphics", "Graphics"),
+        new("Skins", "Skins"),
+        new("Tools", "Tools")
+    ];
 
     [ObservableProperty] private bool _isCatalogLoading;
     [ObservableProperty] private bool _isDownloading;
@@ -22,9 +30,58 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private string _catalogSummary = "Loading curated FM27 catalog...";
     [ObservableProperty] private string _catalogSearchText = "";
     [ObservableProperty] private string _selectedCatalogCategory = "All";
+    [ObservableProperty] private bool _showUpdatesOnly;
+    [ObservableProperty] private bool _hasStarterStackPending;
+    [ObservableProperty] private string _starterStackButtonText = "Starter Stack Ready";
+    [ObservableProperty] private int _sidebarBadgeUpdates;
+    [ObservableProperty] private bool _hasSidebarUpdates;
 
-    partial void OnCatalogSearchTextChanged(string value) => ApplyCatalogFilter();
-    partial void OnSelectedCatalogCategoryChanged(string value) => ApplyCatalogFilter();
+    public bool HasCatalogSearch => !string.IsNullOrWhiteSpace(CatalogSearchText);
+
+    partial void OnIsCatalogLoadingChanged(bool value) => OnPropertyChanged(nameof(IsAnyOperationBusy));
+    partial void OnIsDownloadingChanged(bool value) => OnPropertyChanged(nameof(IsAnyOperationBusy));
+
+    partial void OnCatalogSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasCatalogSearch));
+        ApplyCatalogFilter();
+    }
+
+    partial void OnSelectedCatalogCategoryChanged(string value)
+    {
+        foreach (var filter in CatalogFilters)
+            filter.IsSelected = string.Equals(filter.Key, value, StringComparison.OrdinalIgnoreCase);
+        ApplyCatalogFilter();
+    }
+
+    partial void OnShowUpdatesOnlyChanged(bool value) => ApplyCatalogFilter();
+
+    private void UpdateCatalogFilterCounts()
+    {
+        foreach (var filter in CatalogFilters)
+        {
+            filter.Count = _rawCatalog.Count(s => MatchesCategory(s, filter.Key));
+        }
+
+        int updates = _rawCatalog.Count(s => s.State == CatalogInstallState.UpdateAvailable);
+        SidebarBadgeUpdates = updates;
+        HasSidebarUpdates = updates > 0;
+
+        int starterPending = _rawCatalog.Count(s =>
+            s.Entry.IsStarterStack
+            && s.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable
+            && ModCatalogService.ResolveEffectiveDelivery(s.Entry) == CatalogDeliveryKind.ManagedArchive);
+        HasStarterStackPending = starterPending > 0;
+        StarterStackButtonText = starterPending > 0 ? $"Install Starter ({starterPending})" : "Starter Complete";
+    }
+
+    private static bool MatchesCategory(CatalogModStatus status, string cat)
+    {
+        if (cat == "All") return true;
+        if (cat == "Starter Stack") return status.Entry.IsStarterStack;
+        return status.Entry.Category.Contains(cat, StringComparison.OrdinalIgnoreCase)
+               || (cat == "Plugins" && status.Entry.Category.Equals("Core Loader", StringComparison.OrdinalIgnoreCase));
+    }
 
     private void ApplyCatalogFilter()
     {
@@ -34,11 +91,9 @@ public sealed partial class MainWindowViewModel
         CatalogMods.Clear();
         foreach (var s in _rawCatalog)
         {
-            if (cat == "Starter Stack" && !s.Entry.IsStarterStack)
+            if (ShowUpdatesOnly && s.State != CatalogInstallState.UpdateAvailable)
                 continue;
-            if (cat is not "All" and not "Starter Stack"
-                && !s.Entry.Category.Contains(cat, StringComparison.OrdinalIgnoreCase)
-                && !(cat == "Plugins" && s.Entry.Category.Equals("Core Loader", StringComparison.OrdinalIgnoreCase)))
+            if (!MatchesCategory(s, cat))
                 continue;
 
             if (q.Length > 0
@@ -55,6 +110,18 @@ public sealed partial class MainWindowViewModel
     private void SetCatalogCategory(string category)
     {
         SelectedCatalogCategory = category;
+    }
+
+    [RelayCommand]
+    private void ClearCatalogSearch()
+    {
+        CatalogSearchText = "";
+    }
+
+    [RelayCommand]
+    private void ToggleUpdatesOnly()
+    {
+        ShowUpdatesOnly = !ShowUpdatesOnly;
     }
 
     [RelayCommand]
@@ -82,18 +149,21 @@ public sealed partial class MainWindowViewModel
                 skins: _rawSkins);
 
             _rawCatalog = statuses;
+            UpdateCatalogFilterCounts();
             ApplyCatalogFilter();
 
             int installed = statuses.Count(s => s.State != CatalogInstallState.NotInstalled);
             int updates = statuses.Count(s => s.State == CatalogInstallState.UpdateAvailable);
-            CatalogSummary = $"{statuses.Count} mods & packs ({installed} installed, {updates} update(s) available)";
+            CatalogSummary = $"{statuses.Count} curated items  |  {installed} installed  |  {updates} update(s)";
             RefreshRecoveryPlan();
             StatusMessage = CatalogSummary;
+            if (forceRefresh)
+                ShowToast(updates > 0 ? $"{updates} mod update(s) available." : "Catalog is up to date.");
         }
         catch (Exception ex)
         {
             CatalogSummary = $"Catalog check failed: {ex.Message}";
-            StatusMessage = CatalogSummary;
+            ShowToast(CatalogSummary, isError: true);
         }
         finally
         {
@@ -113,7 +183,7 @@ public sealed partial class MainWindowViewModel
             if (!string.IsNullOrWhiteSpace(url))
             {
                 Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
-                StatusMessage = $"Opened {row.Name} download page. Downloads Watcher will detect the archive automatically.";
+                ShowToast($"Opened {row.Name}. Downloads Watcher will detect the file automatically.");
             }
             return;
         }
@@ -140,18 +210,18 @@ public sealed partial class MainWindowViewModel
             if (record is null)
             {
                 Process.Start(new ProcessStartInfo { FileName = downloadedPath, UseShellExecute = true });
-                StatusMessage = $"Downloaded and launched installer: {Path.GetFileName(downloadedPath)}";
+                ShowToast($"Launched installer: {Path.GetFileName(downloadedPath)}");
             }
             else
             {
-                StatusMessage = $"Installed {record.Name} ({record.Version ?? "latest"}).";
+                ShowToast($"Installed {record.Name} ({record.Version ?? "latest"}).");
                 await ScanCurrentInstallAsync();
                 await RefreshCatalogAsync();
             }
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Catalog install failed ({row.Name}): {ex.Message}";
+            ShowToast($"Catalog install failed ({row.Name}): {ex.Message}", isError: true);
             DownloadStatusText = StatusMessage;
         }
         finally
@@ -177,7 +247,7 @@ public sealed partial class MainWindowViewModel
 
         if (targets.Length == 0)
         {
-            StatusMessage = "All Starter Stack mods are already installed and up to date.";
+            ShowToast("All Starter Stack mods are already installed and up to date.");
             return;
         }
 
@@ -202,13 +272,13 @@ public sealed partial class MainWindowViewModel
                 installedCount++;
             }
 
-            StatusMessage = $"Starter Stack complete: installed/updated {installedCount} mod(s).";
+            ShowToast($"Starter Stack complete: installed/updated {installedCount} mod(s).");
             await ScanCurrentInstallAsync();
             await RefreshCatalogAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Starter Stack stopped after {installedCount} mod(s): {ex.Message}";
+            ShowToast($"Starter Stack stopped after {installedCount} mod(s): {ex.Message}", isError: true);
         }
         finally
         {

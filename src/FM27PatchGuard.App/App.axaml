@@ -3,7 +3,15 @@
              x:Class="FM27PatchGuard.App.App"
              RequestedThemeVariant="Dark">
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark"
+                               Accent="#22C55E"
+                               RegionColor="#0C0E12"
+                               BaseHigh="#ECEFF4"
+                               ChromeMediumLow="#161920"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://FM27PatchGuard.App/Styles/Theme.axaml"/>
   </Application.Styles>
 </Application>

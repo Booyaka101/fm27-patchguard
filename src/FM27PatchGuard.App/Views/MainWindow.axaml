@@ -7,186 +7,316 @@
         x:DataType="vm:MainWindowViewModel"
         Title="FM27 PatchGuard"
         Icon="avares://FM27PatchGuard.App/Assets/icon.png"
-        Width="1280" Height="800"
+        Width="1300" Height="820"
         MinWidth="1120" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         DragDrop.AllowDrop="True">
 
-  <Grid ColumnDefinitions="224,*" RowDefinitions="*,36">
+  <Grid ColumnDefinitions="226,*" RowDefinitions="*,30">
 
     <!-- Left Navigation Rail -->
     <Border Grid.Column="0" Grid.RowSpan="2"
-            Background="#10151C"
+            Background="{StaticResource BgSidebar}"
             BorderBrush="{StaticResource BorderSubtle}"
             BorderThickness="0,0,1,0"
-            Padding="14,18">
+            Padding="10,14">
       <Grid RowDefinitions="Auto,*,Auto">
         <!-- Brand -->
-        <StackPanel Grid.Row="0" Spacing="4" Margin="6,0,6,20">
-          <StackPanel Orientation="Horizontal" Spacing="9">
-            <Image Source="avares://FM27PatchGuard.App/Assets/icon.png" Width="28" Height="28"/>
-            <TextBlock Text="FM27 PatchGuard" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="9" Margin="8,2,8,14">
+          <Image Source="avares://FM27PatchGuard.App/Assets/icon.png" Width="26" Height="26"/>
+          <StackPanel VerticalAlignment="Center" Spacing="0">
+            <TextBlock Text="FM27 PatchGuard" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+            <TextBlock Text="Mod Manager" FontSize="10.5" Foreground="{StaticResource TextMuted}"/>
           </StackPanel>
-          <TextBlock Text="Mod Manager &amp; Patch Guard" FontSize="11" Foreground="{StaticResource TextMuted}"/>
         </StackPanel>
 
-        <!-- Nav Buttons -->
-        <StackPanel Grid.Row="1" Spacing="4">
-          <Button Classes="nav" Classes.active="{Binding IsOverviewTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="0"
-                  Content="Overview"/>
-          <Button Classes="nav" Classes.active="{Binding IsCatalogTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="1"
-                  Content="Mod Catalog"/>
-          <Button Classes="nav" Classes.active="{Binding IsInstallModsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="2"
-                  Content="Install Mods"/>
-          <Button Classes="nav" Classes.active="{Binding IsPatchGuardTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="3"
-                  Content="Patch Guard"/>
-          <Button Classes="nav" Classes.active="{Binding IsPluginsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="4"
-                  Content="BepInEx Plugins"/>
-          <Button Classes="nav" Classes.active="{Binding IsGraphicsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="5"
-                  Content="Graphics &amp; Data"/>
-          <Button Classes="nav" Classes.active="{Binding IsSavesTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="6"
-                  Content="Saves &amp; Modpacks"/>
-          <Button Classes="nav" Classes.active="{Binding IsDiagnosticsTab}"
-                  Command="{Binding SelectTabCommand}" CommandParameter="7"
-                  Content="Crash &amp; Diagnostics"/>
-        </StackPanel>
+        <!-- Grouped Navigation -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="nav-group" Text="WORKSPACE" Margin="10,2,0,4"/>
 
-        <!-- Bottom Watchers, Process & Refresh -->
-        <StackPanel Grid.Row="2" Spacing="8">
-          <StackPanel Spacing="2" Margin="4,0,4,4">
-            <CheckBox IsChecked="{Binding WatchDownloadsFolder}" Content="Watch Downloads" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-            <CheckBox IsChecked="{Binding WatchGamePatches}" Content="Watch Game Patches" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-            <CheckBox IsChecked="{Binding MinimizeToTrayOnClose}" Content="Close to System Tray" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+            <Button Classes="nav" Classes.active="{Binding IsOverviewTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="0"
+                    ToolTip.Tip="Overview (Ctrl+1)">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                <TextBlock Grid.Column="1" Text="Overview" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Classes="pill" Background="{StaticResource StatusErrorSoft}" Padding="6,1"
+                        IsVisible="{Binding HasSidebarIssues}">
+                  <TextBlock Text="{Binding SidebarBadgeIssues}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource StatusError}"/>
+                </Border>
+              </Grid>
+            </Button>
+
+            <Button Classes="nav" Classes.active="{Binding IsCatalogTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="1"
+                    ToolTip.Tip="Mod Catalog (Ctrl+2)">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                <TextBlock Grid.Column="1" Text="Mod Catalog" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Classes="pill" Background="{StaticResource AccentGoldSoft}" Padding="6,1"
+                        IsVisible="{Binding HasSidebarUpdates}">
+                  <TextBlock Text="{Binding SidebarBadgeUpdates}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource AccentGold}"/>
+                </Border>
+              </Grid>
+            </Button>
+
+            <Button Classes="nav" Classes.active="{Binding IsInstallModsTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="2"
+                    ToolTip.Tip="Install Mod (Ctrl+3)">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M12 4v16m8-8H4"/>
+                <TextBlock Grid.Column="1" Text="Install Mod" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding SidebarManagedModsCount}" FontSize="10.5"
+                           Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
+                           IsVisible="{Binding HasManagedMods}"/>
+              </Grid>
+            </Button>
+
+            <Button Classes="nav" Classes.active="{Binding IsPluginsTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="4"
+                    ToolTip.Tip="BepInEx Plugins (Ctrl+5)">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M13 10V3L4 14h7v7l9-11h-7z"/>
+                <TextBlock Grid.Column="1" Text="Plugins" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding SidebarPluginsLabel}" FontSize="10.5"
+                           Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+
+            <Button Classes="nav" Classes.active="{Binding IsGraphicsTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="5"
+                    ToolTip.Tip="Graphics &amp; Data (Ctrl+6)">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                <TextBlock Grid.Column="1" Text="Graphics &amp; Data" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding SidebarGraphicsLabel}" FontSize="10.5"
+                           Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+
+            <TextBlock Classes="nav-group" Text="PROTECTION"/>
+
+            <Button Classes="nav" Classes.active="{Binding IsPatchGuardTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="3"
+                    ToolTip.Tip="Patch Guard (Ctrl+4)">
+              <Grid ColumnDefinitions="20,*,Auto">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                <TextBlock Grid.Column="1" Text="Patch Guard" VerticalAlignment="Center"/>
+                <Ellipse Grid.Column="2" Width="7" Height="7" Fill="{StaticResource StatusWarn}"
+                         VerticalAlignment="Center" IsVisible="{Binding SidebarBadgeDrift}"/>
+              </Grid>
+            </Button>
+
+            <Button Classes="nav" Classes.active="{Binding IsSavesTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="6"
+                    ToolTip.Tip="Saves &amp; Modpacks (Ctrl+7)">
+              <Grid ColumnDefinitions="20,*">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                <TextBlock Grid.Column="1" Text="Saves &amp; Modpacks" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
+
+            <Button Classes="nav" Classes.active="{Binding IsDiagnosticsTab}"
+                    Command="{Binding SelectTabCommand}" CommandParameter="7"
+                    ToolTip.Tip="Diagnostics (Ctrl+8)">
+              <Grid ColumnDefinitions="20,*">
+                <PathIcon Grid.Column="0" Width="13" Height="13" HorizontalAlignment="Left"
+                          Data="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                <TextBlock Grid.Column="1" Text="Diagnostics" VerticalAlignment="Center"/>
+              </Grid>
+            </Button>
           </StackPanel>
-          <Border Classes="pill" Background="#1F2630" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
-                  HorizontalAlignment="Stretch" Padding="10,6">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <Ellipse Width="8" Height="8" Fill="{Binding GameProcessColor}"/>
-              <TextBlock Text="{Binding GameProcessLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+        </ScrollViewer>
+
+        <!-- Bottom Watchers & Process Bar -->
+        <StackPanel Grid.Row="2" Spacing="6" Margin="0,10,0,0">
+          <Border BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <StackPanel Spacing="6">
+              <Border Background="{StaticResource BgElevated}" CornerRadius="6" Padding="8,6"
+                      IsVisible="{Binding IsWatchersExpanded}"
+                      BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+                <StackPanel Spacing="4">
+                  <CheckBox IsChecked="{Binding WatchDownloadsFolder}" Content="Watch Downloads" FontSize="11.5"/>
+                  <CheckBox IsChecked="{Binding WatchGamePatches}" Content="Watch Game Patches" FontSize="11.5"/>
+                  <CheckBox IsChecked="{Binding MinimizeToTrayOnClose}" Content="Close to System Tray" FontSize="11.5"/>
+                </StackPanel>
+              </Border>
+
+              <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                      Command="{Binding ToggleWatchersExpandedCommand}" Padding="8,5">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <PathIcon Width="12" Height="12"
+                            Data="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                  <TextBlock Text="Watchers &amp; Tray" FontSize="11.5"/>
+                </StackPanel>
+              </Button>
+
+              <Grid ColumnDefinitions="*,Auto">
+                <Border Grid.Column="0" Background="{StaticResource BgSurface}" BorderBrush="{StaticResource BorderSubtle}"
+                        BorderThickness="1" CornerRadius="6" Padding="9,6" Margin="0,0,6,0">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Ellipse Width="7" Height="7" Fill="{Binding GameProcessColor}"/>
+                    <TextBlock Text="{Binding GameProcessLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}"
+                               TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </Border>
+                <Button Grid.Column="1" Classes="secondary" Command="{Binding RefreshAllCommand}"
+                        Padding="8,6" ToolTip.Tip="Refresh All (F5 / Ctrl+R)">
+                  <PathIcon Width="13" Height="13"
+                            Data="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </Button>
+              </Grid>
             </StackPanel>
           </Border>
-          <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                  Command="{Binding RefreshAllCommand}" Content="Refresh All"/>
         </StackPanel>
       </Grid>
     </Border>
 
     <!-- Main Content Column -->
-    <Grid Grid.Column="1" Grid.Row="0" RowDefinitions="Auto,Auto,*">
+    <Grid Grid.Column="1" Grid.Row="0" RowDefinitions="54,Auto,*">
 
-      <!-- Top Install Context Bar -->
+      <!-- Clean Top Context Bar -->
       <Border Grid.Row="0"
               Background="{StaticResource BgSurface}"
               BorderBrush="{StaticResource BorderSubtle}"
               BorderThickness="0,0,0,1"
-              Padding="22,12">
+              Padding="20,0">
         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-          <StackPanel Grid.Column="0" Spacing="3">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Border Classes="pill" Background="{StaticResource AccentGoldSoft}">
-                <TextBlock Text="{Binding StorefrontLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentGold}"/>
-              </Border>
-              <Border Classes="pill" Background="#1F2630">
-                <TextBlock Text="{Binding VersionLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
-              </Border>
-              <Border Classes="pill" Background="#1F2630">
-                <TextBlock Text="{Binding WritabilityLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
-              </Border>
-            </StackPanel>
-            <TextBlock Text="{Binding InstallPath}" FontSize="12" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
-          </StackPanel>
-
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="14,0,0,0">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <ComboBox ItemsSource="{Binding Installations}"
                       SelectedItem="{Binding SelectedInstallation}"
                       IsVisible="{Binding HasMultipleInstalls}"
-                      MinWidth="195"
-                      Background="{StaticResource BgElevated}"
-                      BorderBrush="{StaticResource BorderSubtle}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:GameInstallation">
-                  <TextBlock Text="{Binding DisplayLabel}"/>
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+                      MinWidth="185"/>
+            <Border Classes="pill" Background="{StaticResource BgElevated}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1">
+              <TextBlock Text="{Binding StorefrontLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
+            </Border>
+            <Border Classes="pill" Background="{StaticResource BgElevated}">
+              <TextBlock Text="{Binding VersionLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+            </Border>
+            <Button Classes="ghost" Command="{Binding OpenInstallFolderCommand}"
+                    Padding="6,4" ToolTip.Tip="{Binding InstallPath}">
+              <TextBlock Text="{Binding InstallPath}" FontSize="11.5" Foreground="{StaticResource TextMuted}"
+                         MaxWidth="290" TextTrimming="CharacterEllipsis"/>
+            </Button>
+            <Button Classes="ghost" Content="Browse..." Click="OnBrowseInstallClick" Padding="7,4"/>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="10,0,0,0">
             <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasProfiles}">
               <ComboBox ItemsSource="{Binding ProfileNames}"
                         SelectedItem="{Binding SelectedProfileName}"
-                        MinWidth="125"
-                        Background="{StaticResource BgElevated}"
-                        BorderBrush="{StaticResource BorderSubtle}"/>
-              <Button Classes="secondary" Content="Switch" Padding="10,7" Command="{Binding ApplySelectedProfileCommand}"/>
+                        MinWidth="120"/>
+              <Button Classes="secondary" Content="Switch" Padding="9,6" Command="{Binding ApplySelectedProfileCommand}"/>
             </StackPanel>
-            <Button Classes="secondary" Content="Browse..." Click="OnBrowseInstallClick"/>
-            <Button Classes="secondary" Content="Install Mod..." Click="OnInstallModFileClick"/>
-            <Button Classes="primary" Content="Launch FM27" Command="{Binding LaunchFm27Command}" IsEnabled="{Binding HasInstall}"/>
+            <Button Classes="secondary" Content="Install Mod..." Click="OnInstallModFileClick" ToolTip.Tip="Ctrl+O"/>
+            <Button Classes="primary" Content="{Binding LaunchButtonText}" Command="{Binding LaunchFm27Command}"
+                    IsEnabled="{Binding CanLaunchFm27}"/>
           </StackPanel>
         </Grid>
       </Border>
 
-      <!-- Smart Watcher Banners -->
+      <!-- Activity Bar, Smart Watchers & Toast Banner -->
       <StackPanel Grid.Row="1" Spacing="0">
+        <ProgressBar IsIndeterminate="True" Height="2" MinHeight="2" CornerRadius="0"
+                     IsVisible="{Binding IsAnyOperationBusy}"/>
+
+        <Border Background="{Binding ToastBg}"
+                BorderBrush="{Binding ToastAccent}"
+                BorderThickness="0,0,0,1"
+                Padding="20,7"
+                IsVisible="{Binding HasToast}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Text="{Binding ToastMessage}" FontSize="12" FontWeight="Medium"
+                       Foreground="{Binding ToastAccent}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Button Grid.Column="1" Classes="ghost" Content="Dismiss" Padding="8,2" FontSize="11"
+                    Command="{Binding DismissToastCommand}"/>
+          </Grid>
+        </Border>
+
         <Border Background="{StaticResource AccentGoldSoft}" BorderBrush="{StaticResource AccentGold}" BorderThickness="0,0,0,1"
-                Padding="22,8" IsVisible="{Binding HasDetectedDownload}">
+                Padding="20,7" IsVisible="{Binding HasDetectedDownload}">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Grid.Column="0" Text="{Binding DetectedDownloadLabel}" FontSize="12" FontWeight="SemiBold"
                        Foreground="{StaticResource AccentGold}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             <Button Grid.Column="1" Classes="primary" Content="Inspect &amp; Install" Padding="10,4" FontSize="11" Margin="8,0"
                     Command="{Binding InspectDetectedDownloadCommand}"/>
-            <Button Grid.Column="2" Classes="secondary" Content="Dismiss" Padding="8,4" FontSize="11"
+            <Button Grid.Column="2" Classes="ghost" Content="Dismiss" Padding="8,3" FontSize="11"
                     Command="{Binding DismissDetectedDownloadCommand}"/>
           </Grid>
         </Border>
+
         <Border Background="{StaticResource StatusErrorSoft}" BorderBrush="{StaticResource StatusError}" BorderThickness="0,0,0,1"
-                Padding="22,8" IsVisible="{Binding HasPatchAlert}">
+                Padding="20,7" IsVisible="{Binding HasPatchAlert}">
           <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Grid.Column="0" Text="{Binding PatchAlertMessage}" FontSize="12" FontWeight="SemiBold"
                        Foreground="{StaticResource StatusError}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             <Button Grid.Column="1" Classes="primary" Content="Open Recovery" Padding="10,4" FontSize="11" Margin="8,0"
                     Command="{Binding OpenPatchAlertRecoveryCommand}"/>
-            <Button Grid.Column="2" Classes="secondary" Content="Dismiss" Padding="8,4" FontSize="11"
+            <Button Grid.Column="2" Classes="ghost" Content="Dismiss" Padding="8,3" FontSize="11"
                     Command="{Binding DismissPatchAlertCommand}"/>
           </Grid>
         </Border>
       </StackPanel>
 
-      <!-- Views Host -->
-      <ScrollViewer Grid.Row="2" Padding="24,20" VerticalScrollBarVisibility="Auto">
-        <Panel>
-          <views:OverviewView IsVisible="{Binding IsOverviewTab}"/>
-          <views:CatalogView IsVisible="{Binding IsCatalogTab}"/>
-          <views:InstallModsView IsVisible="{Binding IsInstallModsTab}"/>
-          <views:PatchGuardView IsVisible="{Binding IsPatchGuardTab}"/>
-          <views:PluginsView IsVisible="{Binding IsPluginsTab}"/>
-          <views:GraphicsDataView IsVisible="{Binding IsGraphicsTab}"/>
-          <views:SavesAndModpacksView IsVisible="{Binding IsSavesTab}"/>
-          <views:CrashDiagnosticsView IsVisible="{Binding IsDiagnosticsTab}"/>
-        </Panel>
-      </ScrollViewer>
+      <!-- Views Host (each view owns its sticky header + internal scroll/virtualization) -->
+      <Panel Grid.Row="2" Margin="22,18,22,14">
+        <views:OverviewView IsVisible="{Binding IsOverviewTab}"/>
+        <views:CatalogView IsVisible="{Binding IsCatalogTab}"/>
+        <views:InstallModsView IsVisible="{Binding IsInstallModsTab}"/>
+        <views:PatchGuardView IsVisible="{Binding IsPatchGuardTab}"/>
+        <views:PluginsView IsVisible="{Binding IsPluginsTab}"/>
+        <views:GraphicsDataView IsVisible="{Binding IsGraphicsTab}"/>
+        <views:SavesAndModpacksView IsVisible="{Binding IsSavesTab}"/>
+        <views:CrashDiagnosticsView IsVisible="{Binding IsDiagnosticsTab}"/>
+      </Panel>
     </Grid>
 
     <!-- Bottom Status Bar -->
     <Border Grid.Column="1" Grid.Row="1"
-            Background="#10151C"
+            Background="{StaticResource BgSidebar}"
             BorderBrush="{StaticResource BorderSubtle}"
             BorderThickness="0,1,0,0"
             Padding="18,0">
       <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
-        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="11.5"
+                   Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
         <Button Grid.Column="1" Background="{StaticResource AccentGoldSoft}" Foreground="{StaticResource AccentGold}"
-                BorderBrush="{StaticResource AccentGold}" BorderThickness="1" CornerRadius="10"
-                Padding="10,2" FontSize="10" FontWeight="SemiBold" Margin="10,0"
+                BorderBrush="{StaticResource AccentGold}" BorderThickness="1" CornerRadius="6"
+                Padding="9,2" FontSize="10.5" FontWeight="SemiBold" Margin="10,0"
                 Content="{Binding AppUpdateBanner}" IsVisible="{Binding HasAppUpdate}"
                 Command="{Binding InstallAppUpdateCommand}"/>
         <TextBlock Grid.Column="2" Text="{Binding AppVersionLabel}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
       </Grid>
+    </Border>
+
+    <!-- Full-window Drag-and-Drop Overlay -->
+    <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" Grid.RowSpan="2"
+            Background="#D60C0E12"
+            IsVisible="{Binding IsDragOver}"
+            IsHitTestVisible="False">
+      <Border CornerRadius="12"
+              BorderBrush="{StaticResource AccentPrimary}"
+              BorderThickness="2"
+              Background="#1811261B"
+              Margin="48"
+              Padding="32"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="8" HorizontalAlignment="Center">
+          <TextBlock Text="Drop to inspect &amp; install" FontSize="20" FontWeight="SemiBold"
+                     Foreground="{StaticResource AccentPrimary}" HorizontalAlignment="Center"/>
+          <TextBlock Text="Accepts ZIP, RAR, 7Z, DLL, .fmf, skin folders, and .patchguard.json modpacks."
+                     FontSize="12.5" Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Border>
     </Border>
   </Grid>
 </Window>
