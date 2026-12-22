@@ -35,8 +35,16 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private string _footCaScope = "global";
 
     // BepInEx Console toggle
+    private bool _syncingConsoleToggle;
     [ObservableProperty] private bool _hasBepInExConfig;
     [ObservableProperty] private bool _bepInExConsoleEnabled;
+
+    partial void OnBepInExConsoleEnabledChanged(bool value)
+    {
+        if (_syncingConsoleToggle || !_preferencesLoaded || _install is null || !HasBepInExConfig)
+            return;
+        ApplyBepInExConsoleToggle();
+    }
 
     // Cache cleaner
     [ObservableProperty] private string _cacheSummary = "Cache not checked yet.";
@@ -57,7 +65,15 @@ public sealed partial class MainWindowViewModel
 
         var consoleCfg = _pluginConfigService.ReadBepInExConsoleConfig(install);
         HasBepInExConfig = consoleCfg.HasConfigFile;
-        BepInExConsoleEnabled = consoleCfg.IsEnabled;
+        _syncingConsoleToggle = true;
+        try
+        {
+            BepInExConsoleEnabled = consoleCfg.IsEnabled;
+        }
+        finally
+        {
+            _syncingConsoleToggle = false;
+        }
 
         var cache = _cacheService.InspectCache();
         CacheSummary = cache.Exists

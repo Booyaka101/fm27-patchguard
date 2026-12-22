@@ -36,6 +36,7 @@ internal static class QaScreenshotRunner
         var errors = new List<string>();
         var captured = new List<string>();
         var comboChecks = new List<object>();
+        var scrollChecks = new List<object>();
         var overlapFindings = new List<string>();
         var installSwitchLog = new List<string>();
 
@@ -60,6 +61,7 @@ internal static class QaScreenshotRunner
             await WaitForIdleAsync(300);
             await CaptureAsync(window, outputDir, "02_catalog.png", captured);
             CheckTopBarAndCombos(window, "catalog_1220", comboChecks, overlapFindings);
+            await ScrollToBottomAndVerifyAsync(window, outputDir, "02_catalog_bottom.png", "catalog_1220", captured, scrollChecks, errors);
 
             vm.SetCatalogCategoryCommand.Execute("Plugins");
             vm.CatalogSearchText = "tuner";
@@ -90,11 +92,13 @@ internal static class QaScreenshotRunner
             // Patch Guard
             vm.SelectedTabIndex = 3;
             await CaptureAsync(window, outputDir, "04_patch_guard.png", captured);
+            await ScrollToBottomAndVerifyAsync(window, outputDir, "04_patch_guard_bottom.png", "patch_guard_1220", captured, scrollChecks, errors);
 
             // Plugins (all 3 sub-tabs)
             vm.SelectedTabIndex = 4;
             vm.SelectPluginsSubTabCommand.Execute("0");
             await CaptureAsync(window, outputDir, "05a_plugins_list.png", captured);
+            await ScrollToBottomAndVerifyAsync(window, outputDir, "05a_plugins_bottom.png", "plugins_list_1220", captured, scrollChecks, errors);
             vm.SelectPluginsSubTabCommand.Execute("1");
             await CaptureAsync(window, outputDir, "05b_plugins_config.png", captured);
             CheckTopBarAndCombos(window, "plugins_config_1220", comboChecks, overlapFindings);
@@ -109,6 +113,7 @@ internal static class QaScreenshotRunner
             await CaptureAsync(window, outputDir, "06a_graphics_packs.png", captured);
             vm.SelectGraphicsSubTabCommand.Execute("1");
             await CaptureAsync(window, outputDir, "06b_graphics_editor.png", captured);
+            await ScrollToBottomAndVerifyAsync(window, outputDir, "06b_graphics_editor_bottom.png", "graphics_editor_1220", captured, scrollChecks, errors);
             vm.SelectGraphicsSubTabCommand.Execute("2");
             await CaptureAsync(window, outputDir, "06c_graphics_lookup.png", captured);
             CheckTopBarAndCombos(window, "graphics_lookup_1220", comboChecks, overlapFindings);
@@ -132,8 +137,10 @@ internal static class QaScreenshotRunner
             // Narrow minimum-size stress test (1060x640)
             window.Width = 1060;
             window.Height = 640;
+            for (int i = 0; i < 40 && window.Bounds.Width > 1065; i++)
+                await Task.Delay(50);
             vm.SelectedTabIndex = 0;
-            await WaitForIdleAsync(600);
+            await WaitForIdleAsync(400);
             window.UpdateLayout();
             await CaptureAsync(window, outputDir, "09_narrow_1060x640.png", captured);
             CheckTopBarAndCombos(window, "overview_1060", comboChecks, overlapFindings);
@@ -147,6 +154,8 @@ internal static class QaScreenshotRunner
             // Restore default size, capture Toast + Drag Overlay
             window.Width = 1220;
             window.Height = 740;
+            for (int i = 0; i < 40 && window.Bounds.Width < 1215; i++)
+                await Task.Delay(50);
             vm.SelectedTabIndex = 0;
             await WaitForIdleAsync(400);
             window.UpdateLayout();
@@ -197,6 +206,7 @@ internal static class QaScreenshotRunner
             InstallSwitchLog = installSwitchLog,
             CapturedFiles = captured,
             ComboBoxChecks = comboChecks,
+            ScrollChecks = scrollChecks,
             OverlapFindings = overlapFindings,
             Errors = errors
         };
@@ -205,6 +215,76 @@ internal static class QaScreenshotRunner
         await File.WriteAllTextAsync(reportPath, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
 
         desktop.Shutdown(errors.Count > 0 || overlapFindings.Count > 0 ? 1 : 0);
+    }
+
+    private static async Task ScrollToBottomAndVerifyAsync(
+        MainWindow window,
+        string outputDir,
+        string fileName,
+        string screenTag,
+        List<string> captured,
+        List<object> scrollChecks,
+        List<string> errors)
+    {
+        window.UpdateLayout();
+        var candidates = window.GetVisualDescendants()
+            .OfType<ScrollViewer>()
+            .Where(sv => sv.IsEffectivelyVisible)
+            .Select(sv => (Viewer: sv, Rect: GetWindowRect(sv, window)))
+            .Where(x => x.Rect is { Left: >= 220, Top: >= 54, Height: > 80 })
+            .OrderByDescending(x => x.Viewer.Extent.Height - x.Viewer.Viewport.Height)
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            errors.Add($"[{screenTag}] No visible content ScrollViewer found.");
+            scrollChecks.Add(new { Screen = screenTag, Found = false });
+            return;
+        }
+
+        var sv = candidates[0].Viewer;
+        double extentH = Math.Round(sv.Extent.Height, 1);
+        double viewportH = Math.Round(sv.Viewport.Height, 1);
+        double maxOffset = Math.Max(0, sv.Extent.Height - sv.Viewport.Height);
+        double beforeY = Math.Round(sv.Offset.Y, 1);
+
+        if (maxOffset > 1)
+        {
+            sv.ScrollToEnd();
+            await WaitForIdleAsync(260);
+            window.UpdateLayout();
+            sv.ScrollToEnd();
+            await WaitForIdleAsync(160);
+            window.UpdateLayout();
+        }
+
+        double afterY = Math.Round(sv.Offset.Y, 1);
+        bool canScroll = maxOffset > 1;
+        bool didScroll = afterY > 0;
+
+        scrollChecks.Add(new
+        {
+            Screen = screenTag,
+            Found = true,
+            ExtentHeight = extentH,
+            ViewportHeight = viewportH,
+            MaxOffset = Math.Round(maxOffset, 1),
+            BeforeOffsetY = beforeY,
+            AfterOffsetY = afterY,
+            CanScroll = canScroll,
+            DidScroll = didScroll
+        });
+
+        await CaptureAsync(window, outputDir, fileName, captured);
+
+        if (canScroll && !didScroll)
+            errors.Add($"[{screenTag}] ScrollViewer had overflow ({extentH} > {viewportH}) but failed to scroll (Offset.Y={afterY}).");
+
+        if (didScroll)
+        {
+            sv.Offset = new Vector(sv.Offset.X, 0);
+            await WaitForIdleAsync(120);
+        }
     }
 
     private static async Task CaptureAsync(MainWindow window, string outputDir, string fileName, List<string> captured)

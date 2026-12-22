@@ -16,22 +16,24 @@
     <SolidColorBrush x:Key="TextSecondary" Color="#9BA3B0"/>
     <SolidColorBrush x:Key="TextMuted" Color="#666E7C"/>
 
-    <SolidColorBrush x:Key="AccentPrimary" Color="#22C55E"/>
-    <SolidColorBrush x:Key="AccentPrimaryHover" Color="#2DD46C"/>
-    <SolidColorBrush x:Key="AccentPrimarySoft" Color="#11261B"/>
-    <SolidColorBrush x:Key="AccentPrimaryBorder" Color="#1F4B32"/>
+    <SolidColorBrush x:Key="AccentPrimary" Color="#25A562"/>
+    <SolidColorBrush x:Key="AccentPrimaryHover" Color="#2EBA70"/>
+    <SolidColorBrush x:Key="AccentPrimaryText" Color="#F4FBF7"/>
+    <SolidColorBrush x:Key="AccentPrimarySoft" Color="#12231B"/>
+    <SolidColorBrush x:Key="AccentPrimaryBorder" Color="#214A34"/>
+    <SolidColorBrush x:Key="AccentText" Color="#4ADE80"/>
 
     <SolidColorBrush x:Key="AccentGold" Color="#E5A93B"/>
-    <SolidColorBrush x:Key="AccentGoldSoft" Color="#2A2212"/>
+    <SolidColorBrush x:Key="AccentGoldSoft" Color="#292112"/>
 
-    <SolidColorBrush x:Key="StatusGood" Color="#22C55E"/>
-    <SolidColorBrush x:Key="StatusGoodSoft" Color="#11261B"/>
+    <SolidColorBrush x:Key="StatusGood" Color="#34D399"/>
+    <SolidColorBrush x:Key="StatusGoodSoft" Color="#11241C"/>
     <SolidColorBrush x:Key="StatusWarn" Color="#E5A93B"/>
-    <SolidColorBrush x:Key="StatusWarnSoft" Color="#2A2212"/>
-    <SolidColorBrush x:Key="StatusError" Color="#EF5350"/>
-    <SolidColorBrush x:Key="StatusErrorSoft" Color="#2D1618"/>
+    <SolidColorBrush x:Key="StatusWarnSoft" Color="#292112"/>
+    <SolidColorBrush x:Key="StatusError" Color="#F06060"/>
+    <SolidColorBrush x:Key="StatusErrorSoft" Color="#2B1618"/>
     <SolidColorBrush x:Key="StatusInfo" Color="#60A5FA"/>
-    <SolidColorBrush x:Key="StatusInfoSoft" Color="#132236"/>
+    <SolidColorBrush x:Key="StatusInfoSoft" Color="#132135"/>
   </Styles.Resources>
 
   <Style Selector="Window">
@@ -64,7 +66,7 @@
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    <Setter Property="Padding" Value="14,10"/>
+    <Setter Property="Padding" Value="14,9"/>
   </Style>
   <Style Selector="Border.list-row:pointerover">
     <Setter Property="Background" Value="{StaticResource BgRowHover}"/>
@@ -96,19 +98,19 @@
   </Style>
   <Style Selector="Button.nav.active">
     <Setter Property="Background" Value="{StaticResource AccentPrimarySoft}"/>
-    <Setter Property="Foreground" Value="{StaticResource AccentPrimary}"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
     <Setter Property="BorderBrush" Value="{StaticResource AccentPrimary}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentPrimarySoft}"/>
-    <Setter Property="Foreground" Value="{StaticResource AccentPrimary}"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
   </Style>
 
   <!-- Primary Emerald Button -->
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{StaticResource AccentPrimary}"/>
-    <Setter Property="Foreground" Value="#07140C"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentPrimaryText}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="CornerRadius" Value="6"/>
@@ -118,9 +120,51 @@
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentPrimaryHover}"/>
-    <Setter Property="Foreground" Value="#07140C"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentPrimaryText}"/>
   </Style>
   <Style Selector="Button.primary:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+
+  <!-- Tonal Emerald Action Button -->
+  <Style Selector="Button.tonal">
+    <Setter Property="Background" Value="{StaticResource AccentPrimarySoft}"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.tonal:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#183326"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
+    <Setter Property="BorderBrush" Value="#2D6648"/>
+  </Style>
+  <Style Selector="Button.tonal:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+
+  <!-- Tonal Amber Warning/Update Button -->
+  <Style Selector="Button.warn-tonal">
+    <Setter Property="Background" Value="{StaticResource StatusWarnSoft}"/>
+    <Setter Property="Foreground" Value="{StaticResource StatusWarn}"/>
+    <Setter Property="BorderBrush" Value="#52401E"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.warn-tonal:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#382C16"/>
+    <Setter Property="Foreground" Value="{StaticResource StatusWarn}"/>
+    <Setter Property="BorderBrush" Value="#6F5628"/>
+  </Style>
+  <Style Selector="Button.warn-tonal:disabled">
     <Setter Property="Opacity" Value="0.45"/>
   </Style>
 
@@ -192,13 +236,13 @@
   </Style>
   <Style Selector="Button.chip.active">
     <Setter Property="Background" Value="{StaticResource AccentPrimarySoft}"/>
-    <Setter Property="Foreground" Value="{StaticResource AccentPrimary}"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
     <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBorder}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style Selector="Button.chip.active:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource AccentPrimarySoft}"/>
-    <Setter Property="Foreground" Value="{StaticResource AccentPrimary}"/>
+    <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
   </Style>
 
   <!-- Clickable Overview Stat Tile -->
@@ -291,9 +335,14 @@
     <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
   </Style>
   <Style Selector="TextBlock.card-label">
-    <Setter Property="FontSize" Value="10.5"/>
+    <Setter Property="FontSize" Value="12.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="LetterSpacing" Value="0.6"/>
+    <Setter Property="LetterSpacing" Value="0"/>
+    <Setter Property="Foreground" Value="#C7CDD8"/>
+  </Style>
+  <Style Selector="TextBlock.col-header">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
   </Style>
   <Style Selector="TextBlock.nav-group">

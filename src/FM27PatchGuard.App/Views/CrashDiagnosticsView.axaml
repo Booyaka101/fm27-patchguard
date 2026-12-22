@@ -25,10 +25,10 @@
     <Panel Grid.Row="2">
       <!-- 0: Crash Doctor & Bisect -->
       <ScrollViewer IsVisible="{Binding IsCrashDoctorSubTab}" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14">
+        <StackPanel Spacing="14" Margin="0,0,14,24">
           <Border CornerRadius="8" Padding="14,12" Background="{Binding CrashSeverityBg}" BorderBrush="{Binding CrashSeverityColor}" BorderThickness="1">
             <StackPanel Spacing="3">
-              <TextBlock Text="CRASH TRIAGE VERDICT" FontSize="10.5" FontWeight="SemiBold" LetterSpacing="0.6" Foreground="{Binding CrashSeverityColor}"/>
+              <TextBlock Text="Crash triage verdict" FontSize="12" FontWeight="SemiBold" Foreground="{Binding CrashSeverityColor}"/>
               <TextBlock Text="{Binding CrashHeadline}" FontSize="14.5" FontWeight="SemiBold"/>
               <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock Text="{Binding CrashDumpInfo}" FontSize="11.5" Foreground="{StaticResource TextSecondary}"/>
@@ -39,7 +39,7 @@
 
           <Border Classes="card">
             <StackPanel Spacing="9">
-              <TextBlock Classes="card-label" Text="GUIDED CRASH BISECTOR (BINARY SEARCH SAFE MODE)"/>
+              <TextBlock Classes="card-label" Text="Guided crash bisector (binary search safe mode)"/>
               <TextBlock Text="{Binding BisectStatusText}" FontSize="12.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
               <Border Background="{StaticResource StatusErrorSoft}" CornerRadius="6" Padding="10,7" IsVisible="{Binding HasBisectCulprit}">
                 <TextBlock Text="{Binding BisectCulpritText}" FontWeight="SemiBold" Foreground="{StaticResource StatusError}"/>
@@ -60,7 +60,7 @@
           <Border Classes="panel" IsVisible="{Binding HasCrashSuspects}">
             <StackPanel>
               <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
-                <TextBlock Classes="card-label" Text="SUSPECT PLUGINS"/>
+                <TextBlock Classes="card-label" Text="Suspect plugins"/>
               </Border>
               <ItemsControl ItemsSource="{Binding CrashSuspects}">
                 <ItemsControl.ItemTemplate>
@@ -89,7 +89,7 @@
 
           <Border Classes="card" IsVisible="{Binding HasCrashGeneralFindings}">
             <StackPanel Spacing="6">
-              <TextBlock Classes="card-label" Text="GENERAL FINDINGS"/>
+              <TextBlock Classes="card-label" Text="General findings"/>
               <ItemsControl ItemsSource="{Binding CrashGeneralFindings}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
@@ -114,6 +114,8 @@
         <TextBox Grid.Row="1" Text="{Binding DiagnosticReportText}" IsReadOnly="True" AcceptsReturn="True"
                  FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11.5"
                  VerticalAlignment="Stretch"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  Background="{StaticResource BgInset}" Foreground="#D4DAE4"
                  BorderBrush="{StaticResource BorderSubtle}"/>
       </Grid>

@@ -18,14 +18,14 @@
     </Grid>
 
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="14">
+      <StackPanel Spacing="14" Margin="0,0,14,24">
         <!-- 4 Clickable Stat Tiles -->
         <Grid ColumnDefinitions="*,*,*,*">
           <Button Grid.Column="0" Classes="stat-tile" Margin="0,0,6,0"
                   Command="{Binding SelectTabCommand}" CommandParameter="3"
                   ToolTip.Tip="Open Patch Guard">
             <StackPanel Spacing="4">
-              <TextBlock Classes="card-label" Text="PATCH GUARD"/>
+              <TextBlock Classes="col-header" Text="Patch Guard"/>
               <TextBlock Classes="kpi-value" Text="{Binding KpiPatchStatus}" Foreground="{Binding KpiPatchColor}"/>
               <TextBlock Text="{Binding KpiPatchSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
@@ -34,7 +34,7 @@
                   Command="{Binding SelectTabCommand}" CommandParameter="4"
                   ToolTip.Tip="Open Plugins">
             <StackPanel Spacing="4">
-              <TextBlock Classes="card-label" Text="PLUGINS"/>
+              <TextBlock Classes="col-header" Text="Plugins"/>
               <TextBlock Classes="kpi-value" Text="{Binding KpiPluginCount}"/>
               <TextBlock Text="{Binding KpiPluginSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
@@ -43,7 +43,7 @@
                   Command="{Binding SelectTabCommand}" CommandParameter="5"
                   ToolTip.Tip="Open Graphics &amp; Data">
             <StackPanel Spacing="4">
-              <TextBlock Classes="card-label" Text="GRAPHICS"/>
+              <TextBlock Classes="col-header" Text="Graphics"/>
               <TextBlock Classes="kpi-value" Text="{Binding KpiGraphicsCount}"/>
               <TextBlock Text="{Binding KpiGraphicsSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
@@ -52,7 +52,7 @@
                   Command="{Binding SelectTabCommand}" CommandParameter="7"
                   ToolTip.Tip="Open Diagnostics">
             <StackPanel Spacing="4">
-              <TextBlock Classes="card-label" Text="ISSUES"/>
+              <TextBlock Classes="col-header" Text="Issues"/>
               <TextBlock Classes="kpi-value" Text="{Binding KpiIssueCount}"/>
               <TextBlock Text="{Binding KpiIssueSub}" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
@@ -67,7 +67,7 @@
               <StackPanel>
                 <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="card-label" Text="ACTIVE FINDINGS" VerticalAlignment="Center"/>
+                    <TextBlock Classes="card-label" Text="Active findings" VerticalAlignment="Center"/>
                     <Button Grid.Column="1" Classes="ghost" Content="Run Crash Doctor" Padding="8,3" FontSize="11.5"
                             Command="{Binding SelectTabCommand}" CommandParameter="7"/>
                   </Grid>
@@ -77,10 +77,10 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:IssueRowViewModel">
                       <Border Classes="list-row">
-                        <Grid ColumnDefinitions="14,*">
+                        <Grid ColumnDefinitions="14,*,Auto">
                           <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{Binding StatusDotColor}"
                                    VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,5,0,0"/>
-                          <StackPanel Grid.Column="1" Spacing="2">
+                          <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                               <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"/>
                               <Border Classes="pill" Background="{Binding BadgeBg}" Padding="6,1">
@@ -91,6 +91,10 @@
                             <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding FixHint}" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
                           </StackPanel>
+                          <Button Grid.Column="2" Classes="ghost" Content="{Binding ActionLabel}"
+                                  VerticalAlignment="Center" Padding="8,5" FontSize="11.5"
+                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenIssueTargetCommand}"
+                                  CommandParameter="{Binding}"/>
                         </Grid>
                       </Border>
                     </DataTemplate>
@@ -109,7 +113,7 @@
 
             <Border Classes="card">
               <StackPanel Spacing="6">
-                <TextBlock Classes="card-label" Text="REAL NAMES &amp; DATABASES"/>
+                <TextBlock Classes="card-label" Text="Real names &amp; databases"/>
                 <TextBlock Text="{Binding RealNamesSummary}" FontSize="12.5" FontWeight="Medium"/>
                 <TextBlock Text="{Binding DbVersionsLabel, StringFormat='DB folders: {0}'}" Classes="mono"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
@@ -122,8 +126,8 @@
             <StackPanel>
               <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
                 <StackPanel Spacing="2">
-                  <TextBlock Classes="card-label" Text="MOD PROFILES"/>
-                  <TextBlock Text="{Binding ActiveProfileLabel, StringFormat='Active: {0}'}" FontSize="12.5" FontWeight="SemiBold"/>
+                  <TextBlock Classes="card-label" Text="Mod profiles"/>
+                  <TextBlock Text="{Binding ActiveProfileLabel, StringFormat='Active: {0}'}" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
                 </StackPanel>
               </Border>
 
@@ -132,7 +136,7 @@
                 <StackPanel Spacing="8">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBox Grid.Column="0" Text="{Binding NewProfileName}" Watermark="New profile name..." Margin="0,0,8,0"/>
-                    <Button Grid.Column="1" Classes="primary" Content="Save Current" Command="{Binding CaptureCurrentProfileCommand}"/>
+                    <Button Grid.Column="1" Classes="tonal" Content="Save Current" Command="{Binding CaptureCurrentProfileCommand}"/>
                   </Grid>
                   <Button Classes="ghost" Content="+ Add Vanilla Clean profile" HorizontalAlignment="Left"
                           Padding="4,2" FontSize="11.5" Command="{Binding CreateVanillaProfileCommand}"/>

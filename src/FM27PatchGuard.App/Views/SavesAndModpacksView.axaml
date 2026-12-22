@@ -25,11 +25,11 @@
     <Panel Grid.Row="2">
       <!-- 0: Career Saves -->
       <ScrollViewer IsVisible="{Binding IsSavesListSubTab}" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14">
+        <StackPanel Spacing="14" Margin="0,0,14,24">
           <Border Classes="panel">
             <StackPanel>
               <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
-                <TextBlock Classes="card-label" Text="CAREER SAVES &amp; PROFILE BINDING"/>
+                <TextBlock Classes="card-label" Text="Career saves &amp; profile binding"/>
               </Border>
 
               <ListBox Classes="flat" ItemsSource="{Binding Saves}" SelectedItem="{Binding SelectedSave}" IsVisible="{Binding HasSaves}">
@@ -52,7 +52,7 @@
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CreateSaveSnapshotCommand}"
                                 CommandParameter="{Binding}"/>
-                        <Button Grid.Column="3" Classes="primary" Content="Play Save"
+                        <Button Grid.Column="3" Classes="tonal" Content="Play Save"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchSaveWithProfileCommand}"
                                 CommandParameter="{Binding}"/>
                       </Grid>
@@ -62,13 +62,16 @@
               </ListBox>
 
               <Border Padding="14,10" Background="{StaticResource BgElevated}" IsVisible="{Binding HasSaves}">
-                <Grid ColumnDefinitions="*,190,Auto">
-                  <TextBox Grid.Column="0" Text="{Binding SnapshotNote}"
-                           Watermark="Snapshot note (e.g. Before Champions League final)..." Margin="0,0,8,0"/>
-                  <ComboBox Grid.Column="1" ItemsSource="{Binding ProfileNames}" SelectedItem="{Binding SaveBindProfileName}"
-                            PlaceholderText="Bind profile..." Margin="0,0,8,0"/>
-                  <Button Grid.Column="2" Classes="secondary" Content="Bind to Selected" Command="{Binding BindSaveProfileCommand}"/>
-                </Grid>
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding SelectedSaveLabel}" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource TextSecondary}"/>
+                  <Grid ColumnDefinitions="*,190,Auto">
+                    <TextBox Grid.Column="0" Text="{Binding SnapshotNote}"
+                             Watermark="Snapshot note (e.g. Before Champions League final)..." Margin="0,0,8,0"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ProfileNames}" SelectedItem="{Binding SaveBindProfileName}"
+                              PlaceholderText="Bind profile..." Margin="0,0,8,0"/>
+                    <Button Grid.Column="2" Classes="secondary" Content="Bind to Selected" Command="{Binding BindSaveProfileCommand}"/>
+                  </Grid>
+                </StackPanel>
               </Border>
 
               <Border Padding="14,18" IsVisible="{Binding !HasSaves}">
@@ -81,7 +84,7 @@
           <Border Classes="panel" IsVisible="{Binding HasSnapshots}">
             <StackPanel>
               <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
-                <TextBlock Classes="card-label" Text="SAVED SNAPSHOTS (SHA-256 VERIFIED)"/>
+                <TextBlock Classes="card-label" Text="Saved snapshots (SHA-256 verified)"/>
               </Border>
               <ItemsControl ItemsSource="{Binding Snapshots}">
                 <ItemsControl.ItemTemplate>
@@ -112,12 +115,12 @@
 
       <!-- 1: Shareable Modpacks -->
       <ScrollViewer IsVisible="{Binding IsModpacksSubTab}" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14">
+        <StackPanel Spacing="14" Margin="0,0,14,24">
           <Border Classes="card">
             <StackPanel Spacing="12">
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Spacing="2">
-                  <TextBlock Classes="card-label" Text="SHAREABLE MODPACKS (.PATCHGUARD.JSON)"/>
+                  <TextBlock Classes="card-label" Text="Shareable modpacks (.patchguard.json)"/>
                   <TextBlock Text="{Binding ModpackStatusText}" FontSize="12" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <Button Grid.Column="1" Classes="secondary" Content="Import Modpack..." Click="OnImportModpackClick"/>
@@ -136,7 +139,7 @@
 
           <Border Classes="card" BorderBrush="{StaticResource AccentPrimaryBorder}" IsVisible="{Binding HasPendingModpackPreview}">
             <StackPanel Spacing="8">
-              <TextBlock Classes="card-label" Text="MODPACK IMPORT PREVIEW"/>
+              <TextBlock Classes="card-label" Text="Modpack import preview"/>
               <TextBlock Text="{Binding PendingModpackPreview.Manifest.Name}" FontSize="15" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding PendingModpackPreview.Summary}" FontSize="12.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
               <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">

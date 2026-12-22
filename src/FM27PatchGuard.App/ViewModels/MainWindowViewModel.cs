@@ -50,6 +50,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private IReadOnlyList<GraphicsPackInfo> _rawPacks = [];
     private IReadOnlyList<LeftoverGraphicsFolder> _leftovers = [];
     private IReadOnlyList<EditorDataFileInfo> _rawEditors = [];
+    private IReadOnlyList<PluginInfo> _rawPlugins = [];
     private IReadOnlyList<SkinInfo> _rawSkins = [];
     private IReadOnlyList<DiagnosticIssue> _allIssues = [];
     private CancellationTokenSource? _measureCts;
@@ -73,7 +74,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _statusMessage = "Initializing...";
     [ObservableProperty] private bool _isGameRunning;
     [ObservableProperty] private string _gameProcessLabel = "FM27 Closed";
-    [ObservableProperty] private string _gameProcessColor = "#22C55E";
+    [ObservableProperty] private string _gameProcessColor = "#34D399";
     [ObservableProperty] private string _appVersionLabel = "v1.0.0  |  MIT License";
     [ObservableProperty] private string _appUpdateBanner = "";
     [ObservableProperty] private bool _hasAppUpdate;
@@ -92,8 +93,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     // Toast notification banner
     [ObservableProperty] private bool _hasToast;
     [ObservableProperty] private string _toastMessage = "";
-    [ObservableProperty] private string _toastAccent = "#22C55E";
-    [ObservableProperty] private string _toastBg = "#11261B";
+    [ObservableProperty] private string _toastAccent = "#34D399";
+    [ObservableProperty] private string _toastBg = "#11241C";
 
     // Sub-tabs for dense views
     [ObservableProperty] private int _pluginsSubTabIndex;
@@ -151,6 +152,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _bepInExHooksLabel = "-";
     [ObservableProperty] private string _selectedLogTitle = "BepInEx LogOutput.log";
     [ObservableProperty] private string _logViewerText = "Select a plugin log or click View LogOutput.log.";
+    [ObservableProperty] private string _pluginSearchText = "";
+    [ObservableProperty] private bool _showProblemPluginsOnly;
+
+    public bool HasPluginSearch => !string.IsNullOrWhiteSpace(PluginSearchText);
 
     // Graphics & Data tab
     [ObservableProperty] private string _graphicsSummary = "-";
@@ -311,6 +316,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     partial void OnEditorSearchTextChanged(string value) => ApplyEditorFilter();
 
+    partial void OnPluginSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPluginSearch));
+        ApplyPluginFilter();
+    }
+
+    partial void OnShowProblemPluginsOnlyChanged(bool value) => ApplyPluginFilter();
+
     partial void OnSelectedPreviewChoiceChanged(ModSubChoice? value)
     {
         if (value is null || PendingPreview is null || IsBusy)
@@ -359,6 +372,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void ToggleWatchersExpanded() => IsWatchersExpanded = !IsWatchersExpanded;
 
     [RelayCommand]
+    private void ClearPluginSearch() => PluginSearchText = "";
+
+    [RelayCommand]
+    private void ToggleProblemPluginsOnly() => ShowProblemPluginsOnly = !ShowProblemPluginsOnly;
+
+    [RelayCommand]
+    private void OpenIssueTarget(IssueRowViewModel? row)
+    {
+        if (row is null) return;
+        SelectedTabIndex = row.ActionTargetTab;
+        if (row.ActionTargetTab == 4)
+        {
+            PluginsSubTabIndex = 0;
+            ShowProblemPluginsOnly = true;
+        }
+    }
+
+    [RelayCommand]
     private void DismissToast()
     {
         _toastTimer?.Stop();
@@ -369,8 +400,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         StatusMessage = message;
         ToastMessage = message;
-        ToastAccent = isError ? "#EF5350" : isWarning ? "#E5A93B" : "#22C55E";
-        ToastBg = isError ? "#2D1618" : isWarning ? "#2A2212" : "#11261B";
+        ToastAccent = isError ? "#F06060" : isWarning ? "#E5A93B" : "#34D399";
+        ToastBg = isError ? "#2B1618" : isWarning ? "#292112" : "#11241C";
         HasToast = true;
 
         _toastTimer?.Stop();
@@ -686,8 +717,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _allIssues = issues.OrderByDescending(i => i.Severity).ToArray();
 
         DriftSummary = drift.Summary;
-        DriftColor = drift.GameBinaryChanged ? "#EF5350" : drift.NeedsReapply ? "#E5A93B" : "#22C55E";
-        DriftBg = drift.GameBinaryChanged ? "#2D1618" : drift.NeedsReapply ? "#2A2212" : "#11261B";
+        DriftColor = drift.GameBinaryChanged ? "#F06060" : drift.NeedsReapply ? "#E5A93B" : "#34D399";
+        DriftBg = drift.GameBinaryChanged ? "#2B1618" : drift.NeedsReapply ? "#292112" : "#11241C";
         RealNamesSummary = rn.Summary;
         FmExeHashText = fp.FmExeHash ?? (install.Storefront == Storefront.XboxGamePass ? "protected (Xbox Game Pass)" : "(not found)");
         GameAssemblyHashText = fp.GameAssemblyHash ?? "(not found)";
@@ -706,9 +737,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         BepInExKindLabel = bep.KindLabel;
         BepInExHooksLabel = $"winhttp.dll: {(bep.HasWinhttpDll ? "OK" : "missing")}  |  version.dll: {(bep.HasVersionDll ? "PRESENT (conflict)" : "absent")}  |  doorstop_config.ini: {(bep.HasDoorstopConfig ? "OK" : "missing")}";
-        Plugins.Clear();
-        foreach (var p in bep.Plugins)
-            Plugins.Add(new PluginRowViewModel(p));
+        _rawPlugins = bep.Plugins;
+        ApplyPluginFilter();
 
         GraphicsPacks.Clear();
         foreach (var g in packs)
@@ -739,7 +769,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         DiagnosticReportText = _exporter.BuildSanitizedReport(install, fp, drift, rn, bep, packs, editors, _allIssues);
 
         KpiPatchStatus = drift.NeedsReapply ? "Drift" : "Clean";
-        KpiPatchColor = drift.GameBinaryChanged ? "#EF5350" : drift.NeedsReapply ? "#E5A93B" : "#22C55E";
+        KpiPatchColor = drift.GameBinaryChanged ? "#F06060" : drift.NeedsReapply ? "#E5A93B" : "#34D399";
         KpiPatchSub = rn.IsApplied ? "Real Names active" : $"{rn.RemainingLicensingFileCount} licensing files";
 
         var enabledPlugins = bep.Plugins.Count(p => p.IsEnabled);
@@ -1119,6 +1149,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void ApplyPluginFilter()
+    {
+        var query = (PluginSearchText ?? "").Trim();
+        var filtered = _rawPlugins.Where(p =>
+        {
+            if (ShowProblemPluginsOnly && (!p.IsEnabled || p.LogHealth is not (LogHealth.Warning or LogHealth.Error)))
+                return false;
+            if (query.Length > 0
+                && !p.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                && !p.LogSummary.Contains(query, StringComparison.OrdinalIgnoreCase))
+                return false;
+            return true;
+        }).ToArray();
+
+        Plugins.Clear();
+        foreach (var p in filtered)
+            Plugins.Add(new PluginRowViewModel(p));
+    }
+
     private void ApplyEditorFilter()
     {
         var query = (EditorSearchText ?? "").Trim();
@@ -1139,7 +1188,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         IsGameRunning = _processGuard.IsGameRunning(out var pids);
         GameProcessLabel = IsGameRunning ? $"FM27 Running ({pids[0]})" : "FM27 Closed";
-        GameProcessColor = IsGameRunning ? "#E5A93B" : "#22C55E";
+        GameProcessColor = IsGameRunning ? "#E5A93B" : "#34D399";
     }
 
     public void Dispose()

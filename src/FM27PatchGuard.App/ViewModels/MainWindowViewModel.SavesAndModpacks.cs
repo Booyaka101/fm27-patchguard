@@ -23,6 +23,8 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private bool _hasPendingModpackPreview;
     [ObservableProperty] private string _modpackStatusText = "Export your setup as a tiny .patchguard.json file to share with friends.";
 
+    public string SelectedSaveLabel => SelectedSave is null ? "Select a save above" : $"Selected save: {SelectedSave.FileName}";
+
     private void RefreshSaves(GameInstallation install, PatchGuardInstallState state)
     {
         var previousName = SelectedSave?.FileName;
@@ -39,6 +41,7 @@ public sealed partial class MainWindowViewModel
 
     partial void OnSelectedSaveChanged(SaveFileRowViewModel? value)
     {
+        OnPropertyChanged(nameof(SelectedSaveLabel));
         if (_install is not null)
             RefreshSnapshotList(_install, value?.FileName);
         if (value is not null && !string.IsNullOrWhiteSpace(value.Model.BoundProfileName))

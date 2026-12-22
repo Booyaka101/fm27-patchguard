@@ -118,6 +118,79 @@ public sealed class QaStressTests
     }
 
     [Fact]
+    public void IssueRowViewModelMapsCodesToExpectedTabs()
+    {
+        static IssueRowViewModel Make(string code) => new(new DiagnosticIssue
+        {
+            Severity = IssueSeverity.Warning,
+            Code = code,
+            Title = code,
+            Detail = "detail",
+            FixHint = "hint"
+        });
+
+        var plugin = Make("PLUGIN_ERROR");
+        Assert.Equal(4, plugin.ActionTargetTab);
+        Assert.Equal("Inspect Plugins", plugin.ActionLabel);
+
+        var bep = Make("BEPINEX_MISSING");
+        Assert.Equal(4, bep.ActionTargetTab);
+
+        var drift = Make("PATCH_DRIFT_DETECTED");
+        Assert.Equal(3, drift.ActionTargetTab);
+        Assert.Equal("Open Patch Guard", drift.ActionLabel);
+
+        var locked = Make("INSTALL_LOCKED_WINDOWSAPPS");
+        Assert.Equal(3, locked.ActionTargetTab);
+
+        var gfx = Make("GRAPHICS_DOUBLE_NEST");
+        Assert.Equal(5, gfx.ActionTargetTab);
+        Assert.Equal("Open Graphics", gfx.ActionLabel);
+
+        var editor = Make("EDITOR_CONFLICT");
+        Assert.Equal(5, editor.ActionTargetTab);
+
+        var other = Make("SOMETHING_ELSE");
+        Assert.Equal(7, other.ActionTargetTab);
+        Assert.Equal("Diagnostics", other.ActionLabel);
+    }
+
+    [Fact]
+    public void GraphicsPackRowViewModelDefaultsSizeToDash()
+    {
+        var pack = new GraphicsPackInfo
+        {
+            Name = "TestPack",
+            Category = "Logos",
+            FullPath = @"C:\temp\TestPack",
+            ConfigXmlCount = 1,
+            IsDoubleNested = false,
+            HasCloudPlaceholders = false,
+            InvalidXmlFiles = []
+        };
+
+        var row = new GraphicsPackRowViewModel(pack);
+        Assert.Equal("-", row.SizeText);
+    }
+
+    [Fact]
+    public void PluginFilterCommandsToggleAndClearCleanly()
+    {
+        using var vm = new MainWindowViewModel();
+        vm.PluginSearchText = "heffem";
+        Assert.True(vm.HasPluginSearch);
+
+        vm.ClearPluginSearchCommand.Execute(null);
+        Assert.Equal("", vm.PluginSearchText);
+        Assert.False(vm.HasPluginSearch);
+
+        vm.ToggleProblemPluginsOnlyCommand.Execute(null);
+        Assert.True(vm.ShowProblemPluginsOnly);
+        vm.ToggleProblemPluginsOnlyCommand.Execute(null);
+        Assert.False(vm.ShowProblemPluginsOnly);
+    }
+
+    [Fact]
     public async Task CliHelpCommandExitsZero()
     {
         var code = await CliCommandRunner.RunAsync(["--help"]);

@@ -11,9 +11,17 @@
         <TextBlock Classes="page-sub" Text="{Binding CatalogSummary}"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Border Classes="pill" Background="{StaticResource BgElevated}" BorderBrush="{StaticResource BorderSubtle}"
+                BorderThickness="1" Padding="10,5" IsVisible="{Binding !HasStarterStackPending}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse Width="6" Height="6" Fill="{StaticResource StatusGood}"/>
+            <TextBlock Text="{Binding StarterStackStatusLabel}" FontSize="11.5" FontWeight="Medium" Foreground="{StaticResource TextSecondary}"/>
+          </StackPanel>
+        </Border>
         <Button Classes="secondary" Content="Check Updates"
                 Command="{Binding RefreshCatalogCommand}" IsEnabled="{Binding !IsCatalogLoading}"/>
         <Button Classes="primary" Content="{Binding StarterStackButtonText}"
+                IsVisible="{Binding HasStarterStackPending}"
                 Command="{Binding InstallStarterStackCommand}"
                 IsEnabled="{Binding !IsDownloading}"/>
       </StackPanel>
@@ -60,44 +68,68 @@
     </Grid>
 
     <!-- Scrollable Hairline Catalog Table -->
-    <Border Grid.Row="3" Classes="panel" VerticalAlignment="Top">
-      <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+      <Border Classes="panel" VerticalAlignment="Top" Margin="0,0,14,24">
         <StackPanel>
+          <!-- Column Header Row -->
+          <Border Padding="14,8" Background="{StaticResource BgElevated}"
+                  BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,110,96,118">
+              <TextBlock Grid.Column="0" Classes="col-header" Text="Mod"/>
+              <TextBlock Grid.Column="1" Classes="col-header" Text="Version"/>
+              <TextBlock Grid.Column="2" Classes="col-header" Text="Status"/>
+              <TextBlock Grid.Column="3" Classes="col-header" Text="Action" HorizontalAlignment="Right" Margin="0,0,4,0"/>
+            </Grid>
+          </Border>
+
           <ItemsControl ItemsSource="{Binding CatalogMods}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:CatalogModRowViewModel">
                 <Border Classes="list-row">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0">
+                  <Grid ColumnDefinitions="*,110,96,118">
+                    <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,14,0">
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <Ellipse Width="7" Height="7" Fill="{Binding StatusDotColor}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                         <Border Classes="pill" Background="{StaticResource AccentPrimarySoft}" IsVisible="{Binding IsStarterStack}">
-                          <TextBlock Text="Starter" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentPrimary}"/>
-                        </Border>
-                        <Border Classes="pill" Background="{Binding StateBg}" IsVisible="{Binding IsInstalled}">
-                          <TextBlock Text="{Binding StateText}" FontSize="10" FontWeight="SemiBold" Foreground="{Binding StateColor}"/>
+                          <TextBlock Text="Starter" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentText}"/>
                         </Border>
                       </StackPanel>
-                      <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource TextSecondary}"
-                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                      <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBlock Text="{Binding MetaLine}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                      <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{StaticResource TextSecondary}"
+                                 TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="15,0,0,0"/>
+                      <StackPanel Orientation="Horizontal" Spacing="10" Margin="15,0,0,0">
+                        <TextBlock Text="{Binding Author, StringFormat='By {0}'}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
                         <TextBlock Text="{Binding CompatNote}" IsVisible="{Binding HasCompatNote}" FontSize="11" Foreground="{StaticResource StatusWarn}"/>
                       </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                      <Button Classes="primary" Content="{Binding ActionLabel}"
-                              IsVisible="{Binding IsPrimaryAction}"
-                              MinWidth="112" HorizontalContentAlignment="Center"
+                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding CompactVersionText}" FontSize="11"
+                               Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                      <Border Classes="pill" Background="{Binding StateBg}">
+                        <TextBlock Text="{Binding StateText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding StateColor}"/>
+                      </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                      <Button Classes="warn-tonal" Content="{Binding ActionLabel}"
+                              IsVisible="{Binding IsUpdateAction}"
+                              MinWidth="104" HorizontalContentAlignment="Center"
                               IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
                               CommandParameter="{Binding}"/>
-                      <Button Classes="secondary" Content="{Binding ActionLabel}"
-                              IsVisible="{Binding !IsPrimaryAction}"
-                              MinWidth="112" HorizontalContentAlignment="Center"
+                      <Button Classes="tonal" Content="{Binding ActionLabel}"
+                              IsVisible="{Binding IsInstallAction}"
+                              MinWidth="104" HorizontalContentAlignment="Center"
+                              IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
+                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
+                              CommandParameter="{Binding}"/>
+                      <Button Classes="ghost" Content="{Binding ActionLabel}"
+                              IsVisible="{Binding IsQuietAction}"
+                              MinWidth="104" HorizontalContentAlignment="Center"
                               IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsDownloading}"
                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).InstallCatalogModCommand}"
                               CommandParameter="{Binding}"/>
@@ -113,7 +145,7 @@
                        FontSize="12.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
           </Border>
         </StackPanel>
-      </ScrollViewer>
-    </Border>
+      </Border>
+    </ScrollViewer>
   </Grid>
 </UserControl>

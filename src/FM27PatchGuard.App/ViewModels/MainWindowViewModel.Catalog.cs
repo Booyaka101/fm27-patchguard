@@ -33,6 +33,7 @@ public sealed partial class MainWindowViewModel
     [ObservableProperty] private bool _showUpdatesOnly;
     [ObservableProperty] private bool _hasStarterStackPending;
     [ObservableProperty] private string _starterStackButtonText = "Starter Stack Ready";
+    [ObservableProperty] private string _starterStackStatusLabel = "Starter Stack";
     [ObservableProperty] private int _sidebarBadgeUpdates;
     [ObservableProperty] private bool _hasSidebarUpdates;
 
@@ -67,12 +68,15 @@ public sealed partial class MainWindowViewModel
         SidebarBadgeUpdates = updates;
         HasSidebarUpdates = updates > 0;
 
-        int starterPending = _rawCatalog.Count(s =>
+        var starterManaged = _rawCatalog.Where(s =>
             s.Entry.IsStarterStack
-            && s.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable
-            && ModCatalogService.ResolveEffectiveDelivery(s.Entry) == CatalogDeliveryKind.ManagedArchive);
+            && ModCatalogService.ResolveEffectiveDelivery(s.Entry) == CatalogDeliveryKind.ManagedArchive).ToArray();
+        int starterPending = starterManaged.Count(s =>
+            s.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable);
+        int starterDone = starterManaged.Length - starterPending;
         HasStarterStackPending = starterPending > 0;
         StarterStackButtonText = starterPending > 0 ? $"Install Starter ({starterPending})" : "Starter Complete";
+        StarterStackStatusLabel = starterManaged.Length > 0 ? $"Starter Stack {starterDone}/{starterManaged.Length}" : "Starter Stack";
     }
 
     private static bool MatchesCategory(CatalogModStatus status, string cat)

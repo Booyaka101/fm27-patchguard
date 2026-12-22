@@ -11,11 +11,9 @@
         <TextBlock Classes="page-title" Text="BepInEx Plugins"/>
         <TextBlock Classes="page-sub" Text="{Binding BepInExHooksLabel}"/>
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
         <CheckBox IsChecked="{Binding BepInExConsoleEnabled}" Content="Console on launch" FontSize="12"
                   IsEnabled="{Binding HasBepInExConfig}"/>
-        <Button Classes="ghost" Content="Save" Command="{Binding ApplyBepInExConsoleToggleCommand}"
-                IsEnabled="{Binding HasBepInExConfig}" Padding="8,5"/>
         <Button Classes="secondary" Content="Open Folder" Command="{Binding OpenPluginsFolderCommand}"/>
       </StackPanel>
     </Grid>
@@ -33,71 +31,95 @@
     <!-- Sub-tab Content -->
     <Panel Grid.Row="2">
       <!-- 0: Installed Plugins -->
-      <ScrollViewer IsVisible="{Binding IsPluginsListSubTab}" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="12">
-          <!-- Foot-Free CA inline bar (only when installed) -->
-          <Border Classes="card" IsVisible="{Binding FootCaInstalled}">
-            <Grid ColumnDefinitions="*,Auto">
-              <StackPanel Spacing="1" VerticalAlignment="Center">
-                <TextBlock Classes="card-label" Text="FM27 FOOT-FREE CA (HOT-RELOAD ~1S)"/>
-                <TextBlock Text="Adjust mode and scope live without restarting FM27." FontSize="11.5" Foreground="{StaticResource TextSecondary}"/>
-              </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <ComboBox ItemsSource="{Binding FootCaModeOptions}" SelectedItem="{Binding FootCaMode}" MinWidth="110"/>
-                <ComboBox ItemsSource="{Binding FootCaScopeOptions}" SelectedItem="{Binding FootCaScope}" MinWidth="120"/>
-                <Button Classes="primary" Content="Apply" Command="{Binding SaveFootCaConfigCommand}"/>
-              </StackPanel>
-            </Grid>
-          </Border>
+      <Grid IsVisible="{Binding IsPluginsListSubTab}" RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+          <TextBox Grid.Column="0" Text="{Binding PluginSearchText}" Watermark="Filter plugins..." Margin="0,0,8,0"/>
+          <Button Grid.Column="1" Classes="ghost" Content="Clear" Margin="0,0,8,0"
+                  IsVisible="{Binding HasPluginSearch}" Command="{Binding ClearPluginSearchCommand}"/>
+          <Button Grid.Column="2" Classes="chip" Classes.active="{Binding ShowProblemPluginsOnly}" Content="Issues Only"
+                  Command="{Binding ToggleProblemPluginsOnlyCommand}"/>
+        </Grid>
 
-          <Border Classes="panel">
-            <StackPanel>
-              <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="card-label" Text="INSTALLED PLUGINS" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding BepInExKindLabel}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
-                </Grid>
-              </Border>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12" Margin="0,0,14,24">
+            <!-- Foot-Free CA inline bar (only when installed) -->
+            <Border Classes="card" IsVisible="{Binding FootCaInstalled}">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Classes="card-label" Text="FM27 Foot-Free CA (hot-reload ~1s)"/>
+                  <TextBlock Text="Adjust mode and scope live without restarting FM27." FontSize="11.5" Foreground="{StaticResource TextSecondary}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <ComboBox ItemsSource="{Binding FootCaModeOptions}" SelectedItem="{Binding FootCaMode}" MinWidth="110"/>
+                  <ComboBox ItemsSource="{Binding FootCaScopeOptions}" SelectedItem="{Binding FootCaScope}" MinWidth="120"/>
+                  <Button Classes="tonal" Content="Apply" Command="{Binding SaveFootCaConfigCommand}"/>
+                </StackPanel>
+              </Grid>
+            </Border>
 
-              <ItemsControl ItemsSource="{Binding Plugins}" IsVisible="{Binding Plugins.Count}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:PluginRowViewModel">
-                    <Border Classes="list-row">
-                      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                        <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0">
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Ellipse Width="7" Height="7" Fill="{Binding StatusDotColor}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding VersionText}" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding KindText}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+            <Border Classes="panel" VerticalAlignment="Top">
+              <StackPanel>
+                <Border Padding="14,10" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="card-label" Text="Installed plugins" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding BepInExKindLabel}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                  </Grid>
+                </Border>
+
+                <Border Padding="14,8" Background="{StaticResource BgElevated}"
+                        BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1"
+                        IsVisible="{Binding Plugins.Count}">
+                  <Grid ColumnDefinitions="*,96,136">
+                    <TextBlock Grid.Column="0" Classes="col-header" Text="Plugin"/>
+                    <TextBlock Grid.Column="1" Classes="col-header" Text="Status"/>
+                    <TextBlock Grid.Column="2" Classes="col-header" Text="Actions" HorizontalAlignment="Right" Margin="0,0,4,0"/>
+                  </Grid>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Plugins}" IsVisible="{Binding Plugins.Count}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PluginRowViewModel">
+                      <Border Classes="list-row">
+                        <Grid ColumnDefinitions="*,96,136">
+                          <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <Ellipse Width="7" Height="7" Fill="{Binding StatusDotColor}" VerticalAlignment="Center"/>
+                              <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"/>
+                              <TextBlock Text="{Binding VersionText}" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                              <TextBlock Text="{Binding KindText}" FontSize="11" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding LogSummary}" FontSize="11.5" Foreground="{StaticResource TextSecondary}"
+                                       TextTrimming="CharacterEllipsis" Margin="15,0,0,0"/>
                           </StackPanel>
-                          <TextBlock Text="{Binding LogSummary}" FontSize="11.5" Foreground="{StaticResource TextSecondary}"
-                                     TextTrimming="CharacterEllipsis" Margin="15,0,0,0"/>
-                        </StackPanel>
-                        <Border Grid.Column="1" Classes="pill" Background="{Binding HealthBadgeBg}" Margin="0,0,8,0">
-                          <TextBlock Text="{Binding HealthText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding HealthBadgeColor}"/>
-                        </Border>
-                        <Button Grid.Column="2" Classes="ghost" Content="Log" Margin="0,0,6,0"
-                                IsVisible="{Binding HasLog}"
-                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ViewPluginLogCommand}"
-                                CommandParameter="{Binding}"/>
-                        <Button Grid.Column="3" Classes="secondary" Content="{Binding ToggleLabel}" MinWidth="76"
-                                HorizontalContentAlignment="Center"
-                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).TogglePluginCommand}"
-                                CommandParameter="{Binding}"/>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <Border Classes="pill" Background="{Binding HealthBadgeBg}">
+                              <TextBlock Text="{Binding HealthText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding HealthBadgeColor}"/>
+                            </Border>
+                          </StackPanel>
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Classes="ghost" Content="Log"
+                                    IsVisible="{Binding HasLog}"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ViewPluginLogCommand}"
+                                    CommandParameter="{Binding}"/>
+                            <Button Classes="secondary" Content="{Binding ToggleLabel}" MinWidth="74"
+                                    HorizontalContentAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).TogglePluginCommand}"
+                                    CommandParameter="{Binding}"/>
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-              <Border Padding="14,18" IsVisible="{Binding !Plugins.Count}">
-                <TextBlock Text="No plugins found in BepInEx\plugins." FontSize="12" Foreground="{StaticResource TextMuted}"/>
-              </Border>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
+                <Border Padding="14,18" IsVisible="{Binding !Plugins.Count}">
+                  <TextBlock Text="No plugins match this filter." FontSize="12" Foreground="{StaticResource TextMuted}"/>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
 
       <!-- 1: Config Studio -->
       <Grid IsVisible="{Binding IsPluginsConfigSubTab}" RowDefinitions="Auto,*">
@@ -116,8 +138,8 @@
                   Command="{Binding SaveConfigStudioCommand}"/>
         </Grid>
 
-        <Border Grid.Row="1" Classes="panel">
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <Border Classes="panel" VerticalAlignment="Top" Margin="0,0,14,24">
             <StackPanel>
               <ItemsControl ItemsSource="{Binding FilteredConfigEntries}" IsVisible="{Binding HasConfigFiles}">
                 <ItemsControl.ItemTemplate>
@@ -127,7 +149,7 @@
                         <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,14,0">
                           <StackPanel Orientation="Horizontal" Spacing="7">
                             <TextBlock Text="{Binding Section, StringFormat='[{0}]'}" FontSize="11"
-                                       Foreground="{StaticResource AccentPrimary}" FontWeight="SemiBold"/>
+                                       Foreground="{StaticResource AccentText}" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding Key}" FontSize="12.5" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding DefaultLabel}" FontSize="10.5"
                                        Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
@@ -155,8 +177,8 @@
                 <TextBlock Text="{Binding ConfigStudioStatus}" FontSize="12" Foreground="{StaticResource TextMuted}"/>
               </Border>
             </StackPanel>
-          </ScrollViewer>
-        </Border>
+          </Border>
+        </ScrollViewer>
       </Grid>
 
       <!-- 2: Live Logs -->
@@ -171,6 +193,8 @@
         <TextBox Grid.Row="1" Text="{Binding LogViewerText}" IsReadOnly="True" AcceptsReturn="True"
                  FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11.5"
                  VerticalAlignment="Stretch"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  Background="{StaticResource BgInset}" Foreground="#D4DAE4"
                  BorderBrush="{StaticResource BorderSubtle}"/>
       </Grid>

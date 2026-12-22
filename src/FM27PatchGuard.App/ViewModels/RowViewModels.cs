@@ -19,25 +19,25 @@ public sealed partial class PluginRowViewModel : ObservableObject
 
     public string StatusDotColor => !Model.IsEnabled ? "#666E7C" : Model.LogHealth switch
     {
-        LogHealth.Healthy => "#22C55E",
+        LogHealth.Healthy => "#34D399",
         LogHealth.Warning => "#E5A93B",
-        LogHealth.Error => "#EF5350",
+        LogHealth.Error => "#F06060",
         _ => "#9BA3B0"
     };
 
     public string HealthBadgeColor => !Model.IsEnabled ? "#666E7C" : Model.LogHealth switch
     {
-        LogHealth.Healthy => "#22C55E",
+        LogHealth.Healthy => "#34D399",
         LogHealth.Warning => "#E5A93B",
-        LogHealth.Error => "#EF5350",
+        LogHealth.Error => "#F06060",
         _ => "#9BA3B0"
     };
 
     public string HealthBadgeBg => !Model.IsEnabled ? "#1D212A" : Model.LogHealth switch
     {
-        LogHealth.Healthy => "#11261B",
-        LogHealth.Warning => "#2A2212",
-        LogHealth.Error => "#2D1618",
+        LogHealth.Healthy => "#11241C",
+        LogHealth.Warning => "#292112",
+        LogHealth.Error => "#2B1618",
         _ => "#1D212A"
     };
 
@@ -65,13 +65,13 @@ public sealed partial class GraphicsPackRowViewModel : ObservableObject
         }
     }
 
-    public string StatusDotColor => Model.IsHealthy ? "#22C55E" : Model.InvalidXmlFiles.Count > 0 ? "#EF5350" : "#E5A93B";
-    public string StatusColor => Model.IsHealthy ? "#22C55E" : Model.InvalidXmlFiles.Count > 0 ? "#EF5350" : "#E5A93B";
-    public string StatusBg => Model.IsHealthy ? "#11261B" : Model.InvalidXmlFiles.Count > 0 ? "#2D1618" : "#2A2212";
+    public string StatusDotColor => Model.IsHealthy ? "#34D399" : Model.InvalidXmlFiles.Count > 0 ? "#F06060" : "#E5A93B";
+    public string StatusColor => Model.IsHealthy ? "#34D399" : Model.InvalidXmlFiles.Count > 0 ? "#F06060" : "#E5A93B";
+    public string StatusBg => Model.IsHealthy ? "#11241C" : Model.InvalidXmlFiles.Count > 0 ? "#2B1618" : "#292112";
     public bool CanFixDoubleNest => Model.IsDoubleNested;
 
     [ObservableProperty]
-    private string _sizeText = "Click Measure";
+    private string _sizeText = "-";
 
     public GraphicsPackRowViewModel(GraphicsPackInfo model)
     {
@@ -105,30 +105,64 @@ public sealed class IssueRowViewModel
     public string Detail => Model.Detail;
     public string FixHint => Model.FixHint;
 
+    public int ActionTargetTab { get; }
+    public string ActionLabel { get; }
+
     public string StatusDotColor => Model.Severity switch
     {
-        IssueSeverity.Error => "#EF5350",
+        IssueSeverity.Error => "#F06060",
         IssueSeverity.Warning => "#E5A93B",
         _ => "#60A5FA"
     };
 
     public string AccentColor => Model.Severity switch
     {
-        IssueSeverity.Error => "#EF5350",
+        IssueSeverity.Error => "#F06060",
         IssueSeverity.Warning => "#E5A93B",
         _ => "#60A5FA"
     };
 
     public string BadgeBg => Model.Severity switch
     {
-        IssueSeverity.Error => "#2D1618",
-        IssueSeverity.Warning => "#2A2212",
-        _ => "#132236"
+        IssueSeverity.Error => "#2B1618",
+        IssueSeverity.Warning => "#292112",
+        _ => "#132135"
     };
 
     public IssueRowViewModel(DiagnosticIssue model)
     {
         Model = model;
+        var code = model.Code ?? "";
+        if (code.Contains("PLUGIN", StringComparison.OrdinalIgnoreCase)
+            || code.Contains("BEPINEX", StringComparison.OrdinalIgnoreCase))
+        {
+            ActionTargetTab = 4;
+            ActionLabel = "Inspect Plugins";
+        }
+        else if (code.Contains("DRIFT", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("REAL_NAMES", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("REALNAMES", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("WINDOWSAPPS", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("LOCKED", StringComparison.OrdinalIgnoreCase))
+        {
+            ActionTargetTab = 3;
+            ActionLabel = "Open Patch Guard";
+        }
+        else if (code.Contains("GRAPHICS", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("EDITOR", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("FMF", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("XML", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("LEFTOVER", StringComparison.OrdinalIgnoreCase)
+                 || code.Contains("NEST", StringComparison.OrdinalIgnoreCase))
+        {
+            ActionTargetTab = 5;
+            ActionLabel = "Open Graphics";
+        }
+        else
+        {
+            ActionTargetTab = 7;
+            ActionLabel = "Diagnostics";
+        }
     }
 }
 
@@ -188,6 +222,9 @@ public sealed class CatalogModRowViewModel
     public string StatusMessage => Status.StatusMessage;
     public string LatestVersionText => Status.Release.LatestVersion;
     public string InstalledVersionText => string.IsNullOrWhiteSpace(Status.InstalledVersion) ? "-" : Status.InstalledVersion;
+    public string CompactVersionText => IsUpdateAvailable
+        ? $"{InstalledVersionText} -> {LatestVersionText}"
+        : (IsInstalled && !string.IsNullOrWhiteSpace(Status.InstalledVersion) ? InstalledVersionText : LatestVersionText);
     public string MetaLine => $"By {Author}  |  Installed: {InstalledVersionText}  |  Latest: {LatestVersionText}";
     public bool IsStarterStack => Entry.IsStarterStack;
     public bool IsExternal => ModCatalogService.ResolveEffectiveDelivery(Entry) == CatalogDeliveryKind.ExternalInstaller;
@@ -197,10 +234,13 @@ public sealed class CatalogModRowViewModel
     public bool HasCompatNote => !string.IsNullOrWhiteSpace(Entry.CompatibilityNote);
     public string CompatNote => Entry.CompatibilityNote ?? "";
     public bool IsPrimaryAction => !IsGuided && Status.State is CatalogInstallState.NotInstalled or CatalogInstallState.UpdateAvailable;
+    public bool IsInstallAction => !IsGuided && Status.State == CatalogInstallState.NotInstalled;
+    public bool IsUpdateAction => !IsGuided && Status.State == CatalogInstallState.UpdateAvailable;
+    public bool IsQuietAction => !IsInstallAction && !IsUpdateAction;
 
     public string StatusDotColor => Status.State switch
     {
-        CatalogInstallState.UpToDate => "#22C55E",
+        CatalogInstallState.UpToDate => "#34D399",
         CatalogInstallState.UpdateAvailable => "#E5A93B",
         CatalogInstallState.InstalledUnknownVersion => "#60A5FA",
         _ => "#666E7C"
@@ -216,7 +256,7 @@ public sealed class CatalogModRowViewModel
 
     public string StateColor => Status.State switch
     {
-        CatalogInstallState.UpToDate => "#22C55E",
+        CatalogInstallState.UpToDate => "#34D399",
         CatalogInstallState.UpdateAvailable => "#E5A93B",
         CatalogInstallState.InstalledUnknownVersion => "#60A5FA",
         _ => "#9BA3B0"
@@ -224,20 +264,20 @@ public sealed class CatalogModRowViewModel
 
     public string StateBg => Status.State switch
     {
-        CatalogInstallState.UpToDate => "#11261B",
-        CatalogInstallState.UpdateAvailable => "#2A2212",
-        CatalogInstallState.InstalledUnknownVersion => "#132236",
+        CatalogInstallState.UpToDate => "#11241C",
+        CatalogInstallState.UpdateAvailable => "#292112",
+        CatalogInstallState.InstalledUnknownVersion => "#132135",
         _ => "#1D212A"
     };
 
     public string ActionLabel => IsGuided
-        ? (IsInstalled ? "Open Page" : "Download Page")
+        ? (IsInstalled ? "Open Page ↗" : "Download ↗")
         : Status.State switch
         {
             CatalogInstallState.UpdateAvailable => "Update",
             CatalogInstallState.UpToDate => IsExternal ? "Download Again" : "Reinstall",
             CatalogInstallState.InstalledUnknownVersion => IsExternal ? "Download Again" : "Reinstall",
-            _ => IsExternal ? "Download Installer" : "Install"
+            _ => IsExternal ? "Download" : "Install"
         };
 
     public CatalogModRowViewModel(CatalogModStatus status)
@@ -274,16 +314,16 @@ public sealed class CrashSuspectRowViewModel
 
     public string AccentColor => Model.Confidence switch
     {
-        SuspectConfidence.High => "#EF5350",
+        SuspectConfidence.High => "#F06060",
         SuspectConfidence.Medium => "#E5A93B",
         _ => "#60A5FA"
     };
 
     public string BadgeBg => Model.Confidence switch
     {
-        SuspectConfidence.High => "#2D1618",
-        SuspectConfidence.Medium => "#2A2212",
-        _ => "#132236"
+        SuspectConfidence.High => "#2B1618",
+        SuspectConfidence.Medium => "#292112",
+        _ => "#132135"
     };
 
     public CrashSuspectRowViewModel(CrashSuspect model)
@@ -408,8 +448,8 @@ public sealed class SaveFileRowViewModel
     public string ModifiedText => Model.LastModifiedUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
     public bool IsBound => !string.IsNullOrWhiteSpace(Model.BoundProfileName);
     public string BoundProfileText => IsBound ? Model.BoundProfileName! : "Unbound";
-    public string BoundBadgeColor => IsBound ? "#22C55E" : "#666E7C";
-    public string BoundBadgeBg => IsBound ? "#11261B" : "#1D212A";
+    public string BoundBadgeColor => IsBound ? "#34D399" : "#666E7C";
+    public string BoundBadgeBg => IsBound ? "#11241C" : "#1D212A";
     public string SnapshotsText => $"{Model.SnapshotCount} snapshot(s)";
 
     public SaveFileRowViewModel(SaveFileInfo model)
@@ -501,10 +541,10 @@ public sealed class SkinPackageRowViewModel
     public string DisplayName => Model.DisplayName;
     public string MetaText => $"{(string.IsNullOrWhiteSpace(Model.Author) ? "Unknown author" : Model.Author)}{(string.IsNullOrWhiteSpace(Model.Version) ? "" : $"  |  v{Model.Version}")}  |  {Model.AssetFileCount:N0} files";
     public string HealthSummary => Model.HealthSummary;
-    public string StatusDotColor => Model.IsEnabled ? "#22C55E" : "#666E7C";
+    public string StatusDotColor => Model.IsEnabled ? "#34D399" : "#666E7C";
     public string StateText => Model.IsEnabled ? "Enabled" : "Disabled";
-    public string StateColor => Model.IsEnabled ? "#22C55E" : "#666E7C";
-    public string StateBg => Model.IsEnabled ? "#11261B" : "#1D212A";
+    public string StateColor => Model.IsEnabled ? "#34D399" : "#666E7C";
+    public string StateBg => Model.IsEnabled ? "#11241C" : "#1D212A";
 
     public SkinPackageRowViewModel(SkinPackageInfo model)
     {

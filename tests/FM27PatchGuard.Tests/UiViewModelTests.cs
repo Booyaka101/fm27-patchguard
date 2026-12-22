@@ -27,11 +27,11 @@ public sealed class UiViewModelTests
         vm.ShowToast("Saved plugin config.");
         Assert.True(vm.HasToast);
         Assert.Equal("Saved plugin config.", vm.ToastMessage);
-        Assert.Equal("#22C55E", vm.ToastAccent);
+        Assert.Equal("#34D399", vm.ToastAccent);
         Assert.Equal("Saved plugin config.", vm.StatusMessage);
 
         vm.ShowToast("Something broke.", isError: true);
-        Assert.Equal("#EF5350", vm.ToastAccent);
+        Assert.Equal("#F06060", vm.ToastAccent);
 
         vm.DismissToastCommand.Execute(null);
         Assert.False(vm.HasToast);
