@@ -477,18 +477,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             p.Name.Equals(row.Model.TargetPluginName, StringComparison.OrdinalIgnoreCase));
 
         SelectedTabIndex = 4;
-        PluginsSubTabIndex = 2;
-
-        if (plugin?.PluginLogPath is { } sidecarPath && File.Exists(sidecarPath))
-        {
-            SelectedLogTitle = $"{plugin.Name} Log";
-            LogViewerText = _bepInExService.ReadLogTail(sidecarPath, 160);
-        }
-        else
-        {
-            SelectedLogTitle = $"{row.Model.TargetPluginName} (from LogOutput.log)";
-            LogViewerText = _bepInExService.ReadPluginLinesFromLogOutput(_bepInExStatus.LogOutputPath, row.Model.TargetPluginName, 160);
-        }
+        OpenPluginLogText(plugin?.Name ?? row.Model.TargetPluginName, plugin?.PluginLogPath);
     }
 
     [RelayCommand]
@@ -1103,15 +1092,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private void ViewPluginLog(PluginRowViewModel? row)
     {
         if (row is null || _bepInExStatus is null) return;
-        if (row.Model.PluginLogPath is { } path && File.Exists(path))
+        OpenPluginLogText(row.Name, row.Model.PluginLogPath);
+    }
+
+    private void OpenPluginLogText(string pluginName, string? sidecarPath)
+    {
+        if (_bepInExStatus is null) return;
+
+        if (!string.IsNullOrEmpty(sidecarPath) && File.Exists(sidecarPath))
         {
-            SelectedLogTitle = $"{row.Name} Log";
-            LogViewerText = _bepInExService.ReadLogTail(path, 160);
+            SelectedLogTitle = $"{pluginName} Log";
+            LogViewerText = _bepInExService.ReadLogTail(sidecarPath, 160);
         }
         else
         {
-            SelectedLogTitle = $"{row.Name} (from LogOutput.log)";
-            LogViewerText = _bepInExService.ReadPluginLinesFromLogOutput(_bepInExStatus.LogOutputPath, row.Name, 160);
+            SelectedLogTitle = $"{pluginName} (from LogOutput.log)";
+            LogViewerText = _bepInExService.ReadPluginLinesFromLogOutput(_bepInExStatus.LogOutputPath, pluginName, 160);
         }
         PluginsSubTabIndex = 2;
     }
