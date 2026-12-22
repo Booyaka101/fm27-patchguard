@@ -32,4 +32,6 @@ public sealed record BepInExConfigFile
     public required string DisplayName { get; init; }
     public string? PluginGuid { get; init; }
     public required IReadOnlyList<BepInExConfigEntry> Entries { get; init; }
+
+    public override string ToString() => DisplayName;
 }

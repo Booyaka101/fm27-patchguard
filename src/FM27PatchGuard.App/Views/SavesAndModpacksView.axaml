@@ -45,8 +45,8 @@
                             <TextBlock Text="{Binding SnapshotsText}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
                           </StackPanel>
                         </StackPanel>
-                        <Border Grid.Column="1" Classes="pill" Background="{StaticResource AccentPrimarySoft}" HorizontalAlignment="Left">
-                          <TextBlock Text="{Binding BoundProfileText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AccentPrimary}"/>
+                        <Border Grid.Column="1" Classes="pill" Background="{Binding BoundBadgeBg}" HorizontalAlignment="Left">
+                          <TextBlock Text="{Binding BoundProfileText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding BoundBadgeColor}"/>
                         </Border>
                         <Button Grid.Column="2" Classes="secondary" Content="Snapshot" Margin="0,0,6,0"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

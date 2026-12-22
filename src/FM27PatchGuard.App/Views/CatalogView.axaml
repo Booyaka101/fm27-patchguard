@@ -60,7 +60,7 @@
     </Grid>
 
     <!-- Scrollable Hairline Catalog Table -->
-    <Border Grid.Row="3" Classes="panel">
+    <Border Grid.Row="3" Classes="panel" VerticalAlignment="Top">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
           <ItemsControl ItemsSource="{Binding CatalogMods}">

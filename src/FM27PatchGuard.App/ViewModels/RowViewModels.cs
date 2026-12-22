@@ -406,7 +406,10 @@ public sealed class SaveFileRowViewModel
     public string FileName => Model.FileName;
     public string SizeText => FileOperations.FormatBytes(Model.SizeBytes);
     public string ModifiedText => Model.LastModifiedUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
-    public string BoundProfileText => string.IsNullOrWhiteSpace(Model.BoundProfileName) ? "Unbound" : Model.BoundProfileName;
+    public bool IsBound => !string.IsNullOrWhiteSpace(Model.BoundProfileName);
+    public string BoundProfileText => IsBound ? Model.BoundProfileName! : "Unbound";
+    public string BoundBadgeColor => IsBound ? "#22C55E" : "#666E7C";
+    public string BoundBadgeBg => IsBound ? "#11261B" : "#1D212A";
     public string SnapshotsText => $"{Model.SnapshotCount} snapshot(s)";
 
     public SaveFileRowViewModel(SaveFileInfo model)

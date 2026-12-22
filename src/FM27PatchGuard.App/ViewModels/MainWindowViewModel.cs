@@ -689,7 +689,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         DriftColor = drift.GameBinaryChanged ? "#EF5350" : drift.NeedsReapply ? "#E5A93B" : "#22C55E";
         DriftBg = drift.GameBinaryChanged ? "#2D1618" : drift.NeedsReapply ? "#2A2212" : "#11261B";
         RealNamesSummary = rn.Summary;
-        FmExeHashText = fp.FmExeHash ?? "(not found)";
+        FmExeHashText = fp.FmExeHash ?? (install.Storefront == Storefront.XboxGamePass ? "protected (Xbox Game Pass)" : "(not found)");
         GameAssemblyHashText = fp.GameAssemblyHash ?? "(not found)";
         PortraitsHashText = fp.PortraitsBundleHash ?? "(not found)";
 
@@ -755,7 +755,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var warnings = _allIssues.Count(i => i.Severity == IssueSeverity.Warning);
         var totalIssues = errors + warnings;
         KpiIssueCount = totalIssues.ToString();
-        KpiIssueSub = errors > 0 ? $"{errors} error, {warnings} warning" : warnings > 0 ? $"{warnings} warning(s)" : "All checks clean";
+        KpiIssueSub = errors > 0
+            ? (warnings > 0 ? $"{errors} error(s), {warnings} warning(s)" : $"{errors} error(s)")
+            : warnings > 0 ? $"{warnings} warning(s)" : "All checks clean";
         SidebarBadgeIssues = totalIssues;
         HasSidebarIssues = totalIssues > 0;
         SidebarBadgeDrift = drift.NeedsReapply;

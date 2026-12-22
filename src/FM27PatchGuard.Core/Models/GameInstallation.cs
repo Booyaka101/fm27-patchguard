@@ -30,4 +30,6 @@ public sealed record GameInstallation
     };
 
     public string DisplayLabel => $"{StorefrontLabel} ({Path.GetFileName(ResolvedPath)})";
+
+    public override string ToString() => DisplayLabel;
 }

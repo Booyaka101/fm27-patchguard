@@ -21,6 +21,8 @@ public sealed record ModSubChoice
     public required string SubPath { get; init; }
     public ModPackageKind KindOverride { get; init; }
     public string? TargetDirectoryOverride { get; init; }
+
+    public override string ToString() => Label;
 }
 
 public sealed record ModInstallPreview
