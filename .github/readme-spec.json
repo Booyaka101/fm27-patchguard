@@ -1,0 +1,67 @@
+{
+  "title": "FM27 PatchGuard",
+  "repo_slug": "fm27-patchguard",
+  "category": "MOD MANAGER / GUARD",
+  "meta_right": "v1.1.0 · .NET 8 · MIT",
+  "tagline": "Cross-platform mod manager, patch drift guard, crash bisector, and save protector for Football Manager 27.",
+  "schematic": "game",
+  "status": "ok",
+  "metrics": [
+    ["CATALOG", "23 verified mods"],
+    ["PLATFORMS", "Win x64 · macOS arm64"],
+    ["RUNTIME", ".NET 8 · Avalonia 11"],
+    ["TESTS", "70 passing (24 files)"]
+  ],
+  "buttons": [
+    {"label": "RELEASE V1.1.0", "primary": true},
+    {"label": "QUICK START", "primary": false},
+    {"label": "CLI & DOCS", "primary": false}
+  ],
+  "pipeline": [
+    {
+      "title": "Discover",
+      "lines": ["Steam, Epic, Xbox WGS", "Local + cloud saves"]
+    },
+    {
+      "title": "Fingerprint",
+      "lines": ["SHA-256 build hashes", "Vanilla file backups"]
+    },
+    {
+      "title": "Guard",
+      "accent": true,
+      "lines": ["Patch drift detection", "DB diff & license fix"]
+    },
+    {
+      "title": "Isolate",
+      "lines": ["Guided crash bisector", "Smart log triage"]
+    },
+    {
+      "title": "Recover",
+      "lines": ["Restore safe backups", "Export support bundle"]
+    }
+  ],
+  "telemetry_chart": {
+    "subtitle": "CURATED CATALOG BREAKDOWN",
+    "rows": [
+      {"label": "BepInEx plugins", "pct": 0.39, "value": "9 / 23 entries", "tone": "accent"},
+      {"label": "Graphics & megapacks", "pct": 0.35, "value": "8 / 23 entries", "tone": "forest"},
+      {"label": "Companion tools", "pct": 0.17, "value": "4 / 23 entries", "tone": "neutral"},
+      {"label": "Core loader & skins", "pct": 0.09, "value": "2 / 23 entries", "tone": "neutral"}
+    ]
+  },
+  "demo": {
+    "title": "fm27-patchguard · cli",
+    "lines": [
+      {"kind": "cmd", "text": "FM27PatchGuard.App status"},
+      {"kind": "out", "text": "DISCOVERED 1 INSTALLATION(S):"},
+      {"kind": "out", "text": "  - [Steam] <path> (writable=True, bepinex=True)"},
+      {"kind": "ok", "text": "Config Studio: <N> .cfg file(s) (<M> entries)"},
+      {"kind": "ok", "text": "Save Guard: <N> .fm save(s) found"},
+      {"kind": "cmd", "text": "FM27PatchGuard.App export-report report.md"},
+      {"kind": "ok", "text": "Saved report to report.md"}
+    ]
+  },
+  "telemetry": {
+    "github_release": true
+  }
+}
