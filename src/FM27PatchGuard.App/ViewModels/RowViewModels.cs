@@ -15,7 +15,7 @@ public sealed partial class PluginRowViewModel : ObservableObject
     public string HealthText => Model.IsEnabled ? Model.LogHealth.ToString() : "Disabled";
     public bool IsEnabled => Model.IsEnabled;
     public string ToggleLabel => Model.IsEnabled ? "Disable" : "Enable";
-    public bool HasLog => !string.IsNullOrEmpty(Model.PluginLogPath);
+    public bool HasLog => !string.IsNullOrEmpty(Model.PluginLogPath) || Model.HasLogOutputMatch;
 
     public string StatusDotColor => !Model.IsEnabled ? "#666E7C" : Model.LogHealth switch
     {
@@ -107,6 +107,12 @@ public sealed class IssueRowViewModel
 
     public int ActionTargetTab { get; }
     public string ActionLabel { get; }
+    public string QuickFixLabel { get; }
+    public bool HasQuickFix { get; }
+    public bool CanViewLog { get; }
+    public bool CanDismiss { get; }
+    public bool IsErrorSeverity => Model.Severity == IssueSeverity.Error;
+    public string QuickFixButtonClass => IsErrorSeverity ? "tonal" : "warn-tonal";
 
     public string StatusDotColor => Model.Severity switch
     {
@@ -163,6 +169,44 @@ public sealed class IssueRowViewModel
             ActionTargetTab = 7;
             ActionLabel = "Diagnostics";
         }
+
+        if (string.Equals(code, "BEPINEX_DUPLICATE_HOOK", StringComparison.OrdinalIgnoreCase))
+        {
+            QuickFixLabel = "Remove version.dll";
+            HasQuickFix = true;
+        }
+        else if ((string.Equals(code, "PLUGIN_LOG_ERROR", StringComparison.OrdinalIgnoreCase)
+                  || string.Equals(code, "PLUGIN_LOG_WARNING", StringComparison.OrdinalIgnoreCase))
+                 && !string.IsNullOrWhiteSpace(model.TargetPluginName))
+        {
+            QuickFixLabel = "Disable Plugin";
+            HasQuickFix = true;
+            CanViewLog = true;
+        }
+        else if (string.Equals(code, "GRAPHICS_DOUBLE_NESTED", StringComparison.OrdinalIgnoreCase))
+        {
+            QuickFixLabel = "Fix Nesting";
+            HasQuickFix = true;
+        }
+        else if (string.Equals(code, "BEPINEX_WRONG_EDITION", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(code, "BEPINEX_ORPHAN_PLUGINS", StringComparison.OrdinalIgnoreCase))
+        {
+            QuickFixLabel = "Open Catalog";
+            HasQuickFix = true;
+        }
+        else if (string.Equals(code, "PATCH_DRIFT_DETECTED", StringComparison.OrdinalIgnoreCase))
+        {
+            QuickFixLabel = "Open Recovery";
+            HasQuickFix = true;
+        }
+        else
+        {
+            QuickFixLabel = ActionLabel;
+            HasQuickFix = true;
+        }
+
+        CanDismiss = model.Severity != IssueSeverity.Error
+                     && !string.IsNullOrWhiteSpace(model.IssueKey ?? model.Code);
     }
 }
 
@@ -448,6 +492,10 @@ public sealed class SaveFileRowViewModel
     public string ModifiedText => Model.LastModifiedUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
     public bool IsBound => !string.IsNullOrWhiteSpace(Model.BoundProfileName);
     public string BoundProfileText => IsBound ? Model.BoundProfileName! : "Unbound";
+    public bool IsXboxCloud => Model.StorageKind == SaveStorageKind.XboxCloudContainer;
+    public string SourceLabel => IsXboxCloud ? "Xbox Cloud" : "Local";
+    public string SourceColor => IsXboxCloud ? "#60A5FA" : "#9BA3B0";
+    public string SourceBg => IsXboxCloud ? "#132135" : "#1D212A";
     public string BoundBadgeColor => IsBound ? "#34D399" : "#666E7C";
     public string BoundBadgeBg => IsBound ? "#11241C" : "#1D212A";
     public string SnapshotsText => $"{Model.SnapshotCount} snapshot(s)";

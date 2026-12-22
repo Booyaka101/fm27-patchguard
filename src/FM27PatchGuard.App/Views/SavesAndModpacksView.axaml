@@ -10,8 +10,13 @@
         <TextBlock Classes="page-title" Text="Saves &amp; Modpacks"/>
         <TextBlock Classes="page-sub" Text="Snapshot career saves with SHA-256 checks, bind profiles per save, and share setups via .patchguard.json."/>
       </StackPanel>
-      <Button Grid.Column="1" Classes="secondary" Content="Open Saves Folder"
-              Command="{Binding OpenSavesFolderCommand}" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="ghost" Content="Open Xbox Saves"
+                IsVisible="{Binding IsXboxGamePassInstall}"
+                Command="{Binding OpenXboxSavesFolderCommand}"/>
+        <Button Classes="secondary" Content="Open Saves Folder"
+                Command="{Binding OpenSavesFolderCommand}"/>
+      </StackPanel>
     </Grid>
 
     <!-- Sub-tab Bar -->
@@ -36,9 +41,14 @@
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:SaveFileRowViewModel">
                     <Border Classes="list-row">
-                      <Grid ColumnDefinitions="*,110,95,Auto">
+                      <Grid ColumnDefinitions="*,108,84,95,Auto">
                         <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,10,0">
-                          <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="12.5"/>
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                            <Border Classes="pill" Background="{Binding SourceBg}" Padding="6,1">
+                              <TextBlock Text="{Binding SourceLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="{Binding SourceColor}"/>
+                            </Border>
+                          </StackPanel>
                           <StackPanel Orientation="Horizontal" Spacing="10">
                             <TextBlock Text="{Binding SizeText}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
                             <TextBlock Text="{Binding ModifiedText}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
@@ -48,11 +58,15 @@
                         <Border Grid.Column="1" Classes="pill" Background="{Binding BoundBadgeBg}" HorizontalAlignment="Left">
                           <TextBlock Text="{Binding BoundProfileText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding BoundBadgeColor}"/>
                         </Border>
-                        <Button Grid.Column="2" Classes="secondary" Content="Snapshot" Margin="0,0,6,0"
+                        <Button Grid.Column="2" Classes="ghost" Content="Export .fm" Margin="0,0,6,0"
+                                IsVisible="{Binding IsXboxCloud}"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ExportXboxSaveToLocalCommand}"
+                                CommandParameter="{Binding}"/>
+                        <Button Grid.Column="3" Classes="secondary" Content="Snapshot" Margin="0,0,6,0"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CreateSaveSnapshotCommand}"
                                 CommandParameter="{Binding}"/>
-                        <Button Grid.Column="3" Classes="tonal" Content="Play Save"
+                        <Button Grid.Column="4" Classes="tonal" Content="Play Save"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LaunchSaveWithProfileCommand}"
                                 CommandParameter="{Binding}"/>
                       </Grid>

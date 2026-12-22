@@ -82,7 +82,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     // Live sidebar badges & shell state
     [ObservableProperty] private int _sidebarBadgeIssues;
     [ObservableProperty] private bool _hasSidebarIssues;
+    [ObservableProperty] private int _dismissedIssuesCount;
     [ObservableProperty] private bool _sidebarBadgeDrift;
+
+    public bool HasDismissedIssues => DismissedIssuesCount > 0;
+    public bool IsXboxGamePassInstall => _install?.Storefront == Storefront.XboxGamePass;
+
+    partial void OnDismissedIssuesCountChanged(int value) => OnPropertyChanged(nameof(HasDismissedIssues));
     [ObservableProperty] private string _sidebarPluginsLabel = "";
     [ObservableProperty] private string _sidebarGraphicsLabel = "";
     [ObservableProperty] private int _sidebarManagedModsCount;
@@ -390,6 +396,134 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task ExecuteIssueQuickFixAsync(IssueRowViewModel? row)
+    {
+        if (row is null || _install is null) return;
+        var code = row.Model.Code ?? "";
+
+        try
+        {
+            if (string.Equals(code, "BEPINEX_DUPLICATE_HOOK", StringComparison.OrdinalIgnoreCase))
+            {
+                _bepInExService.RemoveConflictingVersionDll(_install);
+                ShowToast("Removed conflicting version.dll (kept winhttp.dll).");
+                await ScanCurrentInstallAsync();
+                return;
+            }
+
+            if ((string.Equals(code, "PLUGIN_LOG_ERROR", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(code, "PLUGIN_LOG_WARNING", StringComparison.OrdinalIgnoreCase))
+                && !string.IsNullOrWhiteSpace(row.Model.TargetPluginName))
+            {
+                var plugin = _rawPlugins.FirstOrDefault(p =>
+                    p.IsEnabled && p.Name.Equals(row.Model.TargetPluginName, StringComparison.OrdinalIgnoreCase));
+                if (plugin is null)
+                {
+                    ShowToast($"{row.Model.TargetPluginName} is already disabled.", isWarning: true);
+                    await ScanCurrentInstallAsync();
+                    return;
+                }
+
+                _bepInExService.SetPluginEnabled(_install, plugin, false);
+                ShowToast($"Disabled {plugin.Name}. You can re-enable it anytime in Plugins.");
+                await ScanCurrentInstallAsync();
+                return;
+            }
+
+            if (string.Equals(code, "GRAPHICS_DOUBLE_NESTED", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(row.Model.TargetPath))
+            {
+                var pack = _rawPacks.FirstOrDefault(p =>
+                    string.Equals(p.FullPath, row.Model.TargetPath, StringComparison.OrdinalIgnoreCase));
+                if (pack is not null)
+                {
+                    _graphicsService.FixDoubleNestedPack(pack);
+                    ShowToast($"Fixed double-nested folder in {pack.Name}.");
+                    await ScanCurrentInstallAsync();
+                    return;
+                }
+            }
+
+            if (string.Equals(code, "BEPINEX_WRONG_EDITION", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(code, "BEPINEX_ORPHAN_PLUGINS", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedTabIndex = 1;
+                CatalogSearchText = "BepInEx";
+                return;
+            }
+
+            if (string.Equals(code, "PATCH_DRIFT_DETECTED", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(code, "INSTALL_LOCKED_WINDOWSAPPS", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedTabIndex = 3;
+                return;
+            }
+
+            OpenIssueTarget(row);
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Quick fix failed: {ex.Message}", isError: true);
+        }
+    }
+
+    [RelayCommand]
+    private void ViewIssueLog(IssueRowViewModel? row)
+    {
+        if (row is null || _bepInExStatus is null || string.IsNullOrWhiteSpace(row.Model.TargetPluginName))
+            return;
+
+        var plugin = _rawPlugins.FirstOrDefault(p =>
+            p.Name.Equals(row.Model.TargetPluginName, StringComparison.OrdinalIgnoreCase));
+
+        SelectedTabIndex = 4;
+        PluginsSubTabIndex = 2;
+
+        if (plugin?.PluginLogPath is { } sidecarPath && File.Exists(sidecarPath))
+        {
+            SelectedLogTitle = $"{plugin.Name} Log";
+            LogViewerText = _bepInExService.ReadLogTail(sidecarPath, 160);
+        }
+        else
+        {
+            SelectedLogTitle = $"{row.Model.TargetPluginName} (from LogOutput.log)";
+            LogViewerText = _bepInExService.ReadPluginLinesFromLogOutput(_bepInExStatus.LogOutputPath, row.Model.TargetPluginName, 160);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DismissIssueAsync(IssueRowViewModel? row)
+    {
+        if (row is null || _installState is null || row.Model.Severity == IssueSeverity.Error)
+            return;
+
+        var key = row.Model.IssueKey ?? row.Model.Code;
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+
+        if (!_installState.DismissedIssueKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
+        {
+            _installState.DismissedIssueKeys.Add(key);
+            await _stateStore.UpdateInstallStateAsync(_installState);
+        }
+
+        ShowToast("Dismissed warning. You can restore dismissed warnings in Diagnostics.");
+        await ScanCurrentInstallAsync();
+    }
+
+    [RelayCommand]
+    private async Task ResetDismissedIssuesAsync()
+    {
+        if (_installState is null || _installState.DismissedIssueKeys.Count == 0)
+            return;
+
+        _installState.DismissedIssueKeys.Clear();
+        await _stateStore.UpdateInstallStateAsync(_installState);
+        ShowToast("Restored all dismissed warnings.");
+        await ScanCurrentInstallAsync();
+    }
+
+    [RelayCommand]
     private void DismissToast()
     {
         _toastTimer?.Stop();
@@ -449,6 +583,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_install is null) return;
         OpenFolderOrToast(Path.Combine(_install.UserDataPath, "games"), "FM27 saves folder");
+    }
+
+    [RelayCommand]
+    private void OpenXboxSavesFolder()
+    {
+        var wgs = _saveGuardService.GetXboxWgsDirectory();
+        if (string.IsNullOrWhiteSpace(wgs))
+        {
+            ShowToast("Xbox Game Pass saves folder was not found on this PC.", isWarning: true);
+            return;
+        }
+        OpenFolderOrToast(wgs, "Xbox Game Pass saves folder");
     }
 
     private void OpenFolderOrToast(string path, string label)
@@ -675,6 +821,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         });
 
         _installState = state;
+        OnPropertyChanged(nameof(IsXboxGamePassInstall));
         _currentFingerprint = fp;
         _driftReport = drift;
         _realNamesStatus = rn;
@@ -762,8 +909,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SyncBisectState(state);
         RunCrashDoctorInternal(install, bep);
 
+        var dismissedSet = new HashSet<string>(state.DismissedIssueKeys, StringComparer.OrdinalIgnoreCase);
+        var visibleIssues = _allIssues
+            .Where(i => i.Severity == IssueSeverity.Error || !dismissedSet.Contains(i.IssueKey ?? i.Code))
+            .ToArray();
+        DismissedIssuesCount = _allIssues.Count - visibleIssues.Length;
+
         Issues.Clear();
-        foreach (var issue in _allIssues)
+        foreach (var issue in visibleIssues)
             Issues.Add(new IssueRowViewModel(issue));
 
         DiagnosticReportText = _exporter.BuildSanitizedReport(install, fp, drift, rn, bep, packs, editors, _allIssues);
@@ -781,8 +934,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         KpiGraphicsSub = $"{editors.Count(e => e.IsEnabled)} editor .fmf active";
         SidebarGraphicsLabel = packs.Count > 0 ? packs.Count.ToString() : "";
 
-        var errors = _allIssues.Count(i => i.Severity == IssueSeverity.Error);
-        var warnings = _allIssues.Count(i => i.Severity == IssueSeverity.Warning);
+        var errors = visibleIssues.Count(i => i.Severity == IssueSeverity.Error);
+        var warnings = visibleIssues.Count(i => i.Severity == IssueSeverity.Warning);
         var totalIssues = errors + warnings;
         KpiIssueCount = totalIssues.ToString();
         KpiIssueSub = errors > 0
@@ -949,9 +1102,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ViewPluginLog(PluginRowViewModel? row)
     {
-        if (row?.Model.PluginLogPath is not { } path) return;
-        SelectedLogTitle = $"{row.Name} Log";
-        LogViewerText = _bepInExService.ReadLogTail(path, 160);
+        if (row is null || _bepInExStatus is null) return;
+        if (row.Model.PluginLogPath is { } path && File.Exists(path))
+        {
+            SelectedLogTitle = $"{row.Name} Log";
+            LogViewerText = _bepInExService.ReadLogTail(path, 160);
+        }
+        else
+        {
+            SelectedLogTitle = $"{row.Name} (from LogOutput.log)";
+            LogViewerText = _bepInExService.ReadPluginLinesFromLogOutput(_bepInExStatus.LogOutputPath, row.Name, 160);
+        }
         PluginsSubTabIndex = 2;
     }
 

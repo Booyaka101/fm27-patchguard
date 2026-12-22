@@ -68,12 +68,12 @@ public sealed partial class MainWindowViewModel
         {
             var snap = await _saveGuardService.CreateSnapshotAsync(_install, target.Model, SnapshotNote);
             SnapshotNote = "";
-            StatusMessage = $"Snapshot saved for {target.FileName} ({Core.Services.FileOperations.FormatBytes(snap.SizeBytes)}).";
+            ShowToast($"Snapshot saved for {target.FileName} ({Core.Services.FileOperations.FormatBytes(snap.SizeBytes)}).");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Snapshot failed: {ex.Message}";
+            ShowToast($"Snapshot failed: {ex.Message}", isError: true);
         }
         finally
         {
@@ -89,12 +89,34 @@ public sealed partial class MainWindowViewModel
         try
         {
             await _saveGuardService.RestoreSnapshotAsync(_install, row.Model);
-            StatusMessage = $"Restored {row.OriginalFileName} from snapshot (previous file saved as .pre-restore.bak).";
+            ShowToast($"Restored {row.OriginalFileName} from snapshot.");
             await ScanCurrentInstallAsync();
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Restore failed: {ex.Message}";
+            ShowToast($"Restore failed: {ex.Message}", isError: true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportXboxSaveToLocalAsync(SaveFileRowViewModel? row)
+    {
+        if (row is null || _install is null || IsBusy || !row.IsXboxCloud) return;
+        IsBusy = true;
+        StatusMessage = $"Exporting {row.FileName} to local .fm file...";
+        try
+        {
+            var outputPath = await _saveGuardService.ExportXboxSaveToLocalFmAsync(_install, row.Model);
+            ShowToast($"Exported {Path.GetFileName(outputPath)} to your local FM27 games folder.");
+            await ScanCurrentInstallAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"Export failed: {ex.Message}", isError: true);
         }
         finally
         {
