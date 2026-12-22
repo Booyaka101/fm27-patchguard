@@ -40,5 +40,17 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 EOF
 
 ln -s /Applications "$STAGE_DIR/Applications"
-hdiutil create -volname "FM27 PatchGuard" -srcfolder "$STAGE_DIR" -ov -format UDZO "$OUT_DMG"
+STAGE_MB=$(du -sm "$STAGE_DIR" | awk '{print $1}')
+DMG_SIZE_MB=$((STAGE_MB + 128))
+echo "Staging size: ${STAGE_MB} MB, allocating ${DMG_SIZE_MB} MB HFS+ DMG"
+for attempt in 1 2 3; do
+  if hdiutil create -volname "FM27 PatchGuard" -srcfolder "$STAGE_DIR" -fs HFS+ -size "${DMG_SIZE_MB}m" -ov -format UDZO "$OUT_DMG"; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ]; then
+    exit 1
+  fi
+  echo "hdiutil create attempt $attempt failed; retrying in 5s..."
+  sleep 5
+done
 echo "Created $OUT_DMG"
