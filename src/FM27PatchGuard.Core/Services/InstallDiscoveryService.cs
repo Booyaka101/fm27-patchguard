@@ -213,17 +213,13 @@ public sealed partial class InstallDiscoveryService
 
     public static string? ResolveSteamAppId(string installPath)
     {
-        if (string.IsNullOrWhiteSpace(installPath))
+        var steamAppsDir = TryGetSteamAppsDir(installPath);
+        if (steamAppsDir is null || !Directory.Exists(steamAppsDir))
             return null;
 
         try
         {
             var trimmed = installPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var commonDir = Path.GetDirectoryName(trimmed);
-            var steamAppsDir = commonDir is null ? null : Path.GetDirectoryName(commonDir);
-            if (steamAppsDir is null || !Directory.Exists(steamAppsDir))
-                return null;
-
             var installFolderName = Path.GetFileName(trimmed);
             foreach (var manifest in Directory.EnumerateFiles(steamAppsDir, "appmanifest_*.acf"))
             {
@@ -247,10 +243,7 @@ public sealed partial class InstallDiscoveryService
         if (string.IsNullOrWhiteSpace(installPath) || string.IsNullOrWhiteSpace(steamAppId))
             return null;
 
-        var trimmed = installPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var commonDir = Path.GetDirectoryName(trimmed);
-        var steamAppsDir = commonDir is null ? null : Path.GetDirectoryName(commonDir);
-
+        var steamAppsDir = TryGetSteamAppsDir(installPath);
         if (!string.IsNullOrEmpty(steamAppsDir))
         {
             var localPfx = Path.Combine(steamAppsDir, "compatdata", steamAppId, "pfx");
@@ -289,6 +282,8 @@ public sealed partial class InstallDiscoveryService
         {
             // Unescape Windows VDF double backslashes and any escaped POSIX slashes without mangling '/' paths.
             var raw = match.Groups[1].Value.Replace(@"\\", @"\").Replace(@"\/", "/").Trim();
+            if (raw.Length > 1 && !(raw.Length == 3 && raw[1] == ':'))
+                raw = raw.TrimEnd('/', '\\');
             if (!string.IsNullOrEmpty(raw))
                 paths.Add(raw);
         }
@@ -296,14 +291,22 @@ public sealed partial class InstallDiscoveryService
         return paths.Distinct(comparer).ToArray();
     }
 
+    private static string? TryGetSteamAppsDir(string installPath)
+    {
+        if (string.IsNullOrWhiteSpace(installPath))
+            return null;
+
+        var trimmed = installPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var commonDir = Path.GetDirectoryName(trimmed);
+        return commonDir is null ? null : Path.GetDirectoryName(commonDir);
+    }
+
     private static string? ResolveSteamRootPath(string resolvedInstallPath, string? steamRootHint)
     {
         if (!string.IsNullOrWhiteSpace(steamRootHint) && Directory.Exists(steamRootHint))
             return steamRootHint.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-        var trimmed = resolvedInstallPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var commonDir = Path.GetDirectoryName(trimmed);
-        var steamAppsDir = commonDir is null ? null : Path.GetDirectoryName(commonDir);
+        var steamAppsDir = TryGetSteamAppsDir(resolvedInstallPath);
         var libraryRoot = steamAppsDir is null ? null : Path.GetDirectoryName(steamAppsDir);
 
         if (!string.IsNullOrEmpty(libraryRoot) && Directory.Exists(Path.Combine(libraryRoot, "userdata")))

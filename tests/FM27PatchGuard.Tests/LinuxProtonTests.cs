@@ -25,7 +25,7 @@ public sealed class LinuxProtonTests
                 }
                 "2"
                 {
-                    "path"  "/run/media/mmcblk0p1/SteamLibrary"
+                    "path"  "/run/media/mmcblk0p1/SteamLibrary/"
                 }
             }
             """;
@@ -218,6 +218,7 @@ public sealed class LinuxProtonTests
     [InlineData(@"WINEDLLOVERRIDES=\""winhttp=n\"" %command%", true)]
     [InlineData(@"WINEDLLOVERRIDES=winhttp=n,b %command%", true)]
     [InlineData(@"PROTON_LOG=1 WINEDLLOVERRIDES=\""dinput8=n,b;winhttp.dll=n,b\"" gamemoderun %command%", true)]
+    [InlineData(@"FOO=1;WINEDLLOVERRIDES=\""winhttp=n,b\"" %command%", true)]
     [InlineData(@"WINEDLLOVERRIDES=\""winhttp=b,n\"" %command%", false)]
     [InlineData(@"WINEDLLOVERRIDES=\""dinput8=n,b\"" %command%", false)]
     [InlineData("", false)]
@@ -242,6 +243,10 @@ public sealed class LinuxProtonTests
                                 }
                                 "4530370"
                                 {
+                                    "cloud"
+                                    {
+                                        "last_sync_state" "synchronized"
+                                    }
                                     "LaunchOptions" "{{launchOptionVdfEscaped}}"
                                 }
                             }
@@ -426,6 +431,14 @@ public sealed class LinuxProtonTests
         Assert.NotEqual("1.0.0", expectedVersion);
         Assert.Contains(client.DefaultRequestHeaders.UserAgent, ua =>
             ua.Product?.Name == "FM27PatchGuard" && ua.Product?.Version == expectedVersion);
+    }
+
+    [Fact]
+    public void ProcessGuardService_LiveQueryReturnsDistinctPidsWithoutThrowing()
+    {
+        var guard = new ProcessGuardService();
+        _ = guard.IsGameRunning(out var pids);
+        Assert.Equal(pids.Length, pids.Distinct().Count());
     }
 
     private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

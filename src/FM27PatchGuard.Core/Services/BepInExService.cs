@@ -23,7 +23,7 @@ public sealed partial class BepInExService
     [GeneratedRegex(@"^\s*""\*?winhttp(?:\.dll)?""\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase)]
     private static partial Regex UserRegWinhttpOverrideRegex();
 
-    [GeneratedRegex(@"(?:^|\s)WINEDLLOVERRIDES=(?:""([^""]*)""|'([^']*)'|(\S+))")]
+    [GeneratedRegex(@"(?:^|[\s;])WINEDLLOVERRIDES=(?:""([^""]*)""|'([^']*)'|(\S+))")]
     private static partial Regex WineDllOverridesEnvRegex();
 
     public const string ProtonLaunchOptionFixHint =
