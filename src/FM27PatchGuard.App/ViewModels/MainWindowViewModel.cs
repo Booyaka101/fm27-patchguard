@@ -759,7 +759,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             }
             else
             {
-                _install = _discovery.InspectPath(_install.DisplayPath, _install.Storefront) ?? _install;
+                _install = _discovery.InspectPath(_install.DisplayPath, _install.Storefront, _install.SteamRootPath) ?? _install;
             }
 
             if (_install is null)

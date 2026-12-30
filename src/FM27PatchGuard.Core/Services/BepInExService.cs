@@ -20,6 +20,15 @@ public sealed partial class BepInExService
     [GeneratedRegex(@"([A-Za-z0-9_.\-]+)\s+(?:coupée après \d+ erreurs|disabled after \d+ errors)", RegexOptions.IgnoreCase)]
     private static partial Regex SelfIsolatedWidgetRegex();
 
+    [GeneratedRegex(@"^\s*""\*?winhttp(?:\.dll)?""\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase)]
+    private static partial Regex UserRegWinhttpOverrideRegex();
+
+    [GeneratedRegex(@"(?:^|[\s;])WINEDLLOVERRIDES=(?:""([^""]*)""|'([^']*)'|(\S+))")]
+    private static partial Regex WineDllOverridesEnvRegex();
+
+    public const string ProtonLaunchOptionFixHint =
+        "In Steam -> Football Manager 27 -> Properties -> General -> Launch Options, set: WINEDLLOVERRIDES=\"winhttp=n,b\" %command%";
+
     private sealed record ParsedLogEntry(
         LogHealth Health,
         string Summary,
@@ -108,6 +117,22 @@ public sealed partial class BepInExService
             });
         }
 
+        if (kind == BepInExKind.BepInEx6Il2Cpp && (OperatingSystem.IsLinux() || install.IsProton))
+        {
+            var appId = install.SteamAppId ?? InstallDiscoveryService.ResolveSteamAppId(root) ?? "";
+            if (!CheckProtonWinhttpOverride(install.SteamRootPath, appId, install.ProtonPrefixPath))
+            {
+                issues.Add(new DiagnosticIssue
+                {
+                    Severity = IssueSeverity.Warning,
+                    Code = "BEPINEX_PROTON_MISSING_OVERRIDE",
+                    Title = "Proton WINEDLLOVERRIDES missing for winhttp.dll",
+                    Detail = "BepInEx 6 IL2CPP is installed under Proton, but no winhttp native override was found in Steam LaunchOptions or the prefix user.reg.",
+                    FixHint = ProtonLaunchOptionFixHint
+                });
+            }
+        }
+
         var loadedLogInfo = ParseLogOutput(logOutputPath);
         var plugins = new List<PluginInfo>();
         plugins.AddRange(ScanPluginDir(Path.Combine(bepDir, "plugins"), isEnabled: true, loadedLogInfo));
@@ -179,6 +204,236 @@ public sealed partial class BepInExService
             Plugins = plugins.OrderByDescending(p => p.IsEnabled).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
             Issues = issues
         };
+    }
+
+    public static bool CheckProtonWinhttpOverride(string? steamRoot, string appId, string? protonPrefixPath)
+    {
+        if (!string.IsNullOrWhiteSpace(steamRoot) && !string.IsNullOrWhiteSpace(appId))
+        {
+            var userdataDir = Path.Combine(steamRoot, "userdata");
+            if (Directory.Exists(userdataDir))
+            {
+                try
+                {
+                    foreach (var userDir in Directory.EnumerateDirectories(userdataDir))
+                    {
+                        var localConfigPath = Path.Combine(userDir, "config", "localconfig.vdf");
+                        if (!File.Exists(localConfigPath))
+                            continue;
+
+                        try
+                        {
+                            var content = File.ReadAllText(localConfigPath);
+                            if (HasWinhttpLaunchOverrideInLocalConfig(content, appId))
+                                return true;
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(protonPrefixPath))
+        {
+            var userRegPath = Path.Combine(protonPrefixPath, "user.reg");
+            if (File.Exists(userRegPath))
+            {
+                try
+                {
+                    if (HasWinhttpOverrideInUserReg(File.ReadLines(userRegPath)))
+                        return true;
+                }
+                catch { }
+            }
+        }
+
+        return false;
+    }
+
+    internal static bool HasWinhttpLaunchOverrideInLocalConfig(string vdfContent, string appId)
+    {
+        if (string.IsNullOrWhiteSpace(vdfContent) || string.IsNullOrWhiteSpace(appId))
+            return false;
+
+        var blockStack = new Stack<string>();
+        string? pendingKey = null;
+        int i = 0;
+
+        while (i < vdfContent.Length)
+        {
+            char c = vdfContent[i];
+            if (char.IsWhiteSpace(c))
+            {
+                i++;
+                continue;
+            }
+
+            if (c == '/' && i + 1 < vdfContent.Length && vdfContent[i + 1] == '/')
+            {
+                while (i < vdfContent.Length && vdfContent[i] != '\n')
+                    i++;
+                continue;
+            }
+
+            if (c == '{')
+            {
+                blockStack.Push(pendingKey ?? "");
+                pendingKey = null;
+                i++;
+                continue;
+            }
+
+            if (c == '}')
+            {
+                if (blockStack.Count > 0)
+                    blockStack.Pop();
+                pendingKey = null;
+                i++;
+                continue;
+            }
+
+            if (c == '"')
+            {
+                var token = ReadVdfQuotedString(vdfContent, ref i);
+                if (pendingKey is null)
+                {
+                    pendingKey = token;
+                }
+                else
+                {
+                    if (blockStack.Count > 0
+                        && string.Equals(blockStack.Peek(), appId, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(pendingKey, "LaunchOptions", StringComparison.OrdinalIgnoreCase)
+                        && HasValidWinhttpLaunchOption(token))
+                    {
+                        return true;
+                    }
+                    pendingKey = null;
+                }
+                continue;
+            }
+
+            i++;
+        }
+
+        return false;
+    }
+
+    internal static bool HasValidWinhttpLaunchOption(string launchOptions)
+    {
+        if (string.IsNullOrWhiteSpace(launchOptions))
+            return false;
+
+        foreach (Match match in WineDllOverridesEnvRegex().Matches(launchOptions))
+        {
+            var rawValue = match.Groups[1].Success
+                ? match.Groups[1].Value
+                : match.Groups[2].Success
+                    ? match.Groups[2].Value
+                    : match.Groups[3].Value;
+
+            foreach (var entry in rawValue.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var eqIdx = entry.IndexOf('=');
+                if (eqIdx <= 0)
+                    continue;
+
+                var dllList = entry[..eqIdx];
+                var mode = entry[(eqIdx + 1)..].Trim();
+                bool targetsWinhttp = dllList
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(d => d.Equals("winhttp", StringComparison.OrdinalIgnoreCase)
+                              || d.Equals("winhttp.dll", StringComparison.OrdinalIgnoreCase));
+
+                if (targetsWinhttp && IsNativeWinhttpMode(mode))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal static bool HasWinhttpOverrideInUserReg(IEnumerable<string> lines)
+    {
+        bool inDllOverridesSection = false;
+        foreach (var rawLine in lines)
+        {
+            var line = rawLine.Trim();
+            if (line.StartsWith('['))
+            {
+                var closeBracket = line.IndexOf(']');
+                if (closeBracket > 1)
+                {
+                    var section = line[1..closeBracket].Replace(@"\\", @"\").Trim();
+                    inDllOverridesSection = section.Equals(@"Software\Wine\DllOverrides", StringComparison.OrdinalIgnoreCase)
+                                            || section.Equals(@"Software\Wine\AppDefaults\fm.exe\DllOverrides", StringComparison.OrdinalIgnoreCase);
+                }
+                else
+                {
+                    inDllOverridesSection = false;
+                }
+                continue;
+            }
+
+            if (!inDllOverridesSection)
+                continue;
+
+            var match = UserRegWinhttpOverrideRegex().Match(line);
+            if (match.Success && IsNativeWinhttpMode(match.Groups[1].Value))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsNativeWinhttpMode(string mode)
+    {
+        var parts = mode.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0)
+            return false;
+
+        bool firstIsNative = parts[0].Equals("n", StringComparison.OrdinalIgnoreCase)
+                             || parts[0].Equals("native", StringComparison.OrdinalIgnoreCase);
+        if (!firstIsNative)
+            return false;
+
+        return parts.Length == 1
+               || (parts.Length == 2
+                   && (parts[1].Equals("b", StringComparison.OrdinalIgnoreCase)
+                       || parts[1].Equals("builtin", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static string ReadVdfQuotedString(string text, ref int index)
+    {
+        // Advance past opening quote.
+        index++;
+        var sb = new System.Text.StringBuilder();
+        while (index < text.Length)
+        {
+            char ch = text[index++];
+            if (ch == '\\' && index < text.Length)
+            {
+                char escaped = text[index++];
+                sb.Append(escaped switch
+                {
+                    'n' => '\n',
+                    't' => '\t',
+                    '"' => '"',
+                    '\\' => '\\',
+                    _ => escaped
+                });
+            }
+            else if (ch == '"')
+            {
+                break;
+            }
+            else
+            {
+                sb.Append(ch);
+            }
+        }
+        return sb.ToString();
     }
 
     public PluginInfo SetPluginEnabled(GameInstallation install, PluginInfo plugin, bool enabled)

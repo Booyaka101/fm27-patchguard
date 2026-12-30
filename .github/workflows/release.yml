@@ -19,6 +19,8 @@ jobs:
             rid: win-x64
           - os: macos-latest
             rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +72,13 @@ jobs:
           chmod +x packaging/macos/create-dmg.sh
           ./packaging/macos/create-dmg.sh "$VER" publish/osx-arm64 FM27PatchGuard-osx-arm64.dmg
 
+      - name: Package Linux tar.gz
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          chmod +x publish/linux-x64/FM27PatchGuard.App
+          tar -czf "FM27PatchGuard-linux-x64.tar.gz" -C publish/linux-x64 .
+
       - name: Upload Windows artifacts
         if: matrix.rid == 'win-x64'
         uses: actions/upload-artifact@v4
@@ -87,6 +96,14 @@ jobs:
           path: |
             FM27PatchGuard-osx-arm64.tar.gz
             FM27PatchGuard-osx-arm64.dmg
+
+      - name: Upload Linux artifacts
+        if: matrix.rid == 'linux-x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: |
+            FM27PatchGuard-linux-x64.tar.gz
 
   publish-release:
     needs: build-assets
@@ -112,5 +129,6 @@ jobs:
             artifacts/FM27PatchGuard-Setup-win-x64.exe
             artifacts/FM27PatchGuard-osx-arm64.tar.gz
             artifacts/FM27PatchGuard-osx-arm64.dmg
+            artifacts/FM27PatchGuard-linux-x64.tar.gz
             artifacts/SHA256SUMS.txt
           generate_release_notes: true

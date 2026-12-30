@@ -2,18 +2,18 @@
   "title": "FM27 PatchGuard",
   "repo_slug": "fm27-patchguard",
   "category": "MOD MANAGER / GUARD",
-  "meta_right": "v1.1.0 · .NET 8 · MIT",
+  "meta_right": "v1.2.0 · .NET 8 · MIT",
   "tagline": "Cross-platform mod manager, patch drift guard, crash bisector, and save protector for Football Manager 27.",
   "schematic": "game",
   "status": "ok",
   "metrics": [
     ["CATALOG", "23 verified mods"],
-    ["PLATFORMS", "Win x64 · macOS arm64"],
+    ["PLATFORMS", "Win x64 · macOS arm64 · Linux x64"],
     ["RUNTIME", ".NET 8 · Avalonia 11"],
-    ["TESTS", "70 passing (24 files)"]
+    ["TESTS", "97 passing (25 files)"]
   ],
   "buttons": [
-    {"label": "RELEASE V1.1.0", "primary": true},
+    {"label": "RELEASE V1.2.0", "primary": true},
     {"label": "QUICK START", "primary": false},
     {"label": "CLI & DOCS", "primary": false}
   ],

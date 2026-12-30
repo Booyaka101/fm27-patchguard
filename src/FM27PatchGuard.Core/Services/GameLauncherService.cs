@@ -20,20 +20,17 @@ public sealed partial class GameLauncherService
     [GeneratedRegex(@"<Executable[^>]+Id=""([^""]+)""", RegexOptions.IgnoreCase)]
     private static partial Regex ExecutableIdRegex();
 
-    [GeneratedRegex(@"""appid""\s+""(\d+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex SteamAppIdRegex();
-
-    [GeneratedRegex(@"""installdir""\s+""([^""]+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex SteamInstallDirRegex();
-
     public GameLauncherService(Action<ProcessStartInfo>? processStarter = null)
     {
         _processStarter = processStarter ?? (psi => Process.Start(psi));
     }
 
     public LaunchTarget ResolveLaunchTarget(GameInstallation install)
+        => ResolveLaunchTarget(install, OperatingSystem.IsWindows(), OperatingSystem.IsLinux());
+
+    internal LaunchTarget ResolveLaunchTarget(GameInstallation install, bool isWindows, bool isLinux)
     {
-        if (OperatingSystem.IsWindows())
+        if (isWindows)
         {
             if (install.Storefront == Storefront.XboxGamePass)
                 return ResolveGamePassTarget(install);
@@ -75,6 +72,31 @@ public sealed partial class GameLauncherService
                 FileName = exePath,
                 UseShellExecute = true,
                 Description = "Direct executable (fm.exe)"
+            };
+        }
+
+        if (isLinux)
+        {
+            var appId = FindSteamAppId(install);
+            if (!string.IsNullOrEmpty(appId))
+            {
+                return new LaunchTarget
+                {
+                    Storefront = Storefront.Steam,
+                    FileName = "xdg-open",
+                    Arguments = $"steam://rungameid/{appId}",
+                    UseShellExecute = false,
+                    Description = $"Steam App {appId} (Proton)"
+                };
+            }
+
+            return new LaunchTarget
+            {
+                Storefront = install.Storefront,
+                FileName = "xdg-open",
+                Arguments = $"\"{install.ResolvedPath}\"",
+                UseShellExecute = false,
+                Description = "Linux install folder (Steam AppID not found)"
             };
         }
 
@@ -155,30 +177,9 @@ public sealed partial class GameLauncherService
     }
 
     private static string? FindSteamAppId(GameInstallation install)
-    {
-        try
-        {
-            var commonDir = Path.GetDirectoryName(install.ResolvedPath);
-            var steamAppsDir = commonDir is null ? null : Path.GetDirectoryName(commonDir);
-            if (steamAppsDir is null || !Directory.Exists(steamAppsDir))
-                return null;
-
-            var installFolderName = Path.GetFileName(install.ResolvedPath);
-            foreach (var manifest in Directory.EnumerateFiles(steamAppsDir, "appmanifest_*.acf"))
-            {
-                var text = File.ReadAllText(manifest);
-                var dirMatch = SteamInstallDirRegex().Match(text);
-                if (!dirMatch.Success || !string.Equals(dirMatch.Groups[1].Value, installFolderName, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                var idMatch = SteamAppIdRegex().Match(text);
-                if (idMatch.Success)
-                    return idMatch.Groups[1].Value;
-            }
-        }
-        catch { }
-        return null;
-    }
+        => !string.IsNullOrWhiteSpace(install.SteamAppId)
+            ? install.SteamAppId
+            : InstallDiscoveryService.ResolveSteamAppId(install.ResolvedPath);
 
     private static string? FindEpicAppName(GameInstallation install)
     {

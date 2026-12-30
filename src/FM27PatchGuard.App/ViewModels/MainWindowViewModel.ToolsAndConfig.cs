@@ -75,7 +75,7 @@ public sealed partial class MainWindowViewModel
             _syncingConsoleToggle = false;
         }
 
-        var cache = _cacheService.InspectCache();
+        var cache = _cacheService.InspectCache(install);
         CacheSummary = cache.Exists
             ? $"{FileOperations.FormatBytes(cache.SizeBytes)} ({cache.FileCount:N0} files)"
             : "Empty / not created yet";
@@ -125,7 +125,7 @@ public sealed partial class MainWindowViewModel
         if (_install is null) return;
         try
         {
-            var (deleted, freed) = _cacheService.ClearCache();
+            var (deleted, freed) = _cacheService.ClearCache(_install);
             RefreshPluginConfigAndCache(_install);
             ShowToast($"Cleared FM27 cache: {deleted:N0} file(s), freed {FileOperations.FormatBytes(freed)}.");
         }

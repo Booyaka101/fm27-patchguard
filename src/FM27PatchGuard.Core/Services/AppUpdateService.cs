@@ -17,9 +17,12 @@ public sealed class AppUpdateService
     public AppUpdateService(HttpClient? httpClient = null, string? currentVersion = null, string? releaseApiUrl = null)
     {
         _http = httpClient ?? CreateDefaultClient();
-        _currentVersion = VersionComparer.Normalize(currentVersion ?? typeof(AppUpdateService).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
+        _currentVersion = VersionComparer.Normalize(currentVersion ?? GetCurrentAssemblyVersion());
         _releaseApiUrl = releaseApiUrl ?? DefaultReleaseApiUrl;
     }
+
+    public static string GetCurrentAssemblyVersion()
+        => VersionComparer.Normalize(typeof(AppUpdateService).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
 
     public async Task<AppUpdateInfo> CheckForUpdateAsync(CancellationToken ct = default)
     {
@@ -196,6 +199,16 @@ public sealed class AppUpdateService
 
     private static (string? DownloadUrl, string? AssetName, string? ChecksumsUrl) PickReleaseAssets(JsonElement root)
     {
+        var ridToken = OperatingSystem.IsMacOS()
+            ? "osx-arm64"
+            : OperatingSystem.IsLinux()
+                ? "linux-x64"
+                : "win-x64";
+        return PickReleaseAssets(root, ridToken);
+    }
+
+    internal static (string? DownloadUrl, string? AssetName, string? ChecksumsUrl) PickReleaseAssets(JsonElement root, string ridToken)
+    {
         if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
             return (null, null, null);
 
@@ -205,7 +218,6 @@ public sealed class AppUpdateService
         string? fallbackName = null;
         string? checksumsUrl = null;
 
-        var ridToken = OperatingSystem.IsMacOS() ? "osx-arm64" : "win-x64";
         foreach (var asset in assets.EnumerateArray())
         {
             var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
@@ -222,9 +234,12 @@ public sealed class AppUpdateService
             if (!name.Contains(ridToken, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            bool isInstaller = OperatingSystem.IsWindows()
-                ? name.Contains("Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                : name.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase);
+            bool isInstaller = ridToken switch
+            {
+                "win-x64" => name.Contains("Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
+                "osx-arm64" => name.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
 
             if (isInstaller)
             {
@@ -244,7 +259,7 @@ public sealed class AppUpdateService
     internal static HttpClient CreateDefaultClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FM27PatchGuard", "1.0.0"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("FM27PatchGuard", GetCurrentAssemblyVersion()));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
     }
