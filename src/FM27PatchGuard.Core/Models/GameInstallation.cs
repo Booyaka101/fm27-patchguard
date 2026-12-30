@@ -19,7 +19,11 @@ public sealed record GameInstallation
     public required IReadOnlyList<string> DatabaseVersions { get; init; }
     public required bool HasBepInEx { get; init; }
     public string DetectedVersionLabel { get; init; } = "Unknown";
+    public string? SteamAppId { get; init; }
+    public string? SteamRootPath { get; init; }
+    public string? ProtonPrefixPath { get; init; }
 
+    public bool IsProton => !string.IsNullOrEmpty(ProtonPrefixPath);
     public string DbRootPath => Path.Combine(ResolvedPath, "shared", "data", "database", "db");
     public string StorefrontLabel => Storefront switch
     {

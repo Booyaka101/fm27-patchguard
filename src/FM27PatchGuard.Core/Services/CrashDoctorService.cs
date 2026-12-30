@@ -44,6 +44,19 @@ public sealed class CrashDoctorService
         return Path.Combine(localLow, "Sports Interactive", "Football Manager 27", "Player.log");
     }
 
+    public static string GetPlayerLogPath(GameInstallation? install)
+    {
+        if (!string.IsNullOrEmpty(install?.ProtonPrefixPath))
+        {
+            return Path.Combine(
+                install.ProtonPrefixPath,
+                "drive_c", "users", "steamuser", "AppData", "LocalLow",
+                "Sports Interactive", "Football Manager 27", "Player.log");
+        }
+
+        return GetDefaultPlayerLogPath();
+    }
+
     public CrashTriageReport Analyze(
         GameInstallation install,
         BepInExStatus bepStatus,
@@ -81,7 +94,7 @@ public sealed class CrashDoctorService
             catch { }
         }
 
-        var playerLog = playerLogPathOverride ?? GetDefaultPlayerLogPath();
+        var playerLog = playerLogPathOverride ?? GetPlayerLogPath(install);
         bool hasPlayerCrash = false;
         if (File.Exists(playerLog))
         {

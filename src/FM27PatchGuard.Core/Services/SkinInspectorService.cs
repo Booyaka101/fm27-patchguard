@@ -95,7 +95,7 @@ public sealed class SkinInspectorService
                 _profileService.SetSkinEnabled(install, existing, enabled: false);
         }
 
-        return _cacheService.ClearCache(cachePathOverride);
+        return _cacheService.ClearCache(cachePathOverride ?? CacheService.GetCachePath(install));
     }
 
     private static int CountFilesBounded(string dir, int maxFiles)

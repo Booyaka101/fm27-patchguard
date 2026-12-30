@@ -87,10 +87,11 @@ public sealed partial class ModCatalogService
         var entries = await LoadCatalogEntriesAsync(forceRefresh, ct).ConfigureAwait(false);
         var results = new List<CatalogModStatus>(entries.Count);
 
+        bool useMacAssets = OperatingSystem.IsMacOS() && !install.IsProton;
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
-            var release = await ResolveReleaseAsync(entry, forceRefresh, ct).ConfigureAwait(false);
+            var release = await ResolveReleaseAsync(entry, useMacAssets, forceRefresh, ct).ConfigureAwait(false);
             results.Add(EvaluateStatus(entry, release, install, state, bepStatus, realNamesStatus, graphicsPacks, editorDataFiles, skins));
         }
 
@@ -208,7 +209,7 @@ public sealed partial class ModCatalogService
         return (finalPath, stamped);
     }
 
-    private async Task<CatalogReleaseInfo> ResolveReleaseAsync(CatalogModEntry entry, bool forceRefresh, CancellationToken ct)
+    private async Task<CatalogReleaseInfo> ResolveReleaseAsync(CatalogModEntry entry, bool useMacAssets, bool forceRefresh, CancellationToken ct)
     {
         bool hasCached = _releaseCache.TryGetValue(entry.Id, out var cached);
         if (!forceRefresh && hasCached && DateTimeOffset.UtcNow - cached!.CachedUtc < CacheTtl)
@@ -219,8 +220,8 @@ public sealed partial class ModCatalogService
         {
             resolved = entry.SourceKind switch
             {
-                CatalogSourceKind.GitHubRelease => await ResolveGitHubReleaseAsync(entry, ct).ConfigureAwait(false),
-                CatalogSourceKind.BepInExBleedingEdge => await ResolveBepInExAsync(entry, ct).ConfigureAwait(false),
+                CatalogSourceKind.GitHubRelease => await ResolveGitHubReleaseAsync(entry, useMacAssets, ct).ConfigureAwait(false),
+                CatalogSourceKind.BepInExBleedingEdge => await ResolveBepInExAsync(entry, useMacAssets, ct).ConfigureAwait(false),
                 CatalogSourceKind.DirectUrl => BuildDirectRelease(entry),
                 _ => null
             };
@@ -252,7 +253,7 @@ public sealed partial class ModCatalogService
         return fallback;
     }
 
-    private async Task<CatalogReleaseInfo?> ResolveGitHubReleaseAsync(CatalogModEntry entry, CancellationToken ct)
+    private async Task<CatalogReleaseInfo?> ResolveGitHubReleaseAsync(CatalogModEntry entry, bool useMacAssets, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(entry.GitHubOwner) || string.IsNullOrWhiteSpace(entry.GitHubRepo))
             return null;
@@ -290,10 +291,10 @@ public sealed partial class ModCatalogService
             ? dto
             : null;
 
-        var preferredPattern = OperatingSystem.IsMacOS() ? entry.MacAssetPattern : entry.WindowsAssetPattern;
-        var fallbackPattern = OperatingSystem.IsMacOS() ? ".zip" : "win64.zip";
+        var preferredPattern = useMacAssets ? entry.MacAssetPattern : entry.WindowsAssetPattern;
+        var fallbackPattern = useMacAssets ? ".zip" : "win64.zip";
 
-        var (assetUrl, assetName, assetSize, checksumsUrl) = PickAsset(releaseEl, preferredPattern, fallbackPattern);
+        var (assetUrl, assetName, assetSize, checksumsUrl) = PickAsset(releaseEl, preferredPattern, fallbackPattern, useMacAssets);
         if (string.IsNullOrEmpty(assetUrl))
             return null;
 
@@ -314,10 +315,10 @@ public sealed partial class ModCatalogService
         };
     }
 
-    private async Task<CatalogReleaseInfo?> ResolveBepInExAsync(CatalogModEntry entry, CancellationToken ct)
+    private async Task<CatalogReleaseInfo?> ResolveBepInExAsync(CatalogModEntry entry, bool useMacAssets, CancellationToken ct)
     {
         var html = await _http.GetStringAsync(entry.DirectUrl ?? "https://builds.bepinex.dev/projects/bepinex_be", ct).ConfigureAwait(false);
-        var platformToken = OperatingSystem.IsMacOS() ? "osx-arm64" : "win-x64";
+        var platformToken = useMacAssets ? "osx-arm64" : "win-x64";
 
         foreach (Match match in BepInExAssetLinkRegex().Matches(html))
         {
@@ -358,7 +359,7 @@ public sealed partial class ModCatalogService
         };
     }
 
-    private static (string Url, string Name, long? Size, string? ChecksumsUrl) PickAsset(JsonElement releaseEl, string? preferred, string fallback)
+    private static (string Url, string Name, long? Size, string? ChecksumsUrl) PickAsset(JsonElement releaseEl, string? preferred, string fallback, bool useMacAssets)
     {
         if (!releaseEl.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
             return ("", "", null, null);
@@ -377,7 +378,7 @@ public sealed partial class ModCatalogService
 
             if (name.StartsWith("SHA256SUMS", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
             {
-                if (checksumsUrl is null || (OperatingSystem.IsMacOS() == name.Contains("macos", StringComparison.OrdinalIgnoreCase)))
+                if (checksumsUrl is null || (useMacAssets == name.Contains("macos", StringComparison.OrdinalIgnoreCase)))
                     checksumsUrl = url;
                 continue;
             }

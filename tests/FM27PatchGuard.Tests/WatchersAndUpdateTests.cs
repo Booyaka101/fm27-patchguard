@@ -65,7 +65,11 @@ public sealed class WatchersAndUpdateTests : IDisposable
     {
         var payload = Encoding.UTF8.GetBytes("installer-bytes");
         var goodSha = Convert.ToHexString(SHA256.HashData(payload));
-        var assetName = OperatingSystem.IsMacOS() ? "FM27PatchGuard-osx-arm64.dmg" : "FM27PatchGuard-Setup-win-x64.exe";
+        var assetName = OperatingSystem.IsMacOS()
+            ? "FM27PatchGuard-osx-arm64.dmg"
+            : OperatingSystem.IsLinux()
+                ? "FM27PatchGuard-linux-x64.tar.gz"
+                : "FM27PatchGuard-Setup-win-x64.exe";
 
         var handler = new StubHandler(req =>
         {

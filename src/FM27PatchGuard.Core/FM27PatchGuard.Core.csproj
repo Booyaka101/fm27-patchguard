@@ -15,5 +15,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\catalog\catalog.json" LogicalName="FM27PatchGuard.Core.catalog.json" />
+    <InternalsVisibleTo Include="FM27PatchGuard.Tests" />
   </ItemGroup>
 </Project>

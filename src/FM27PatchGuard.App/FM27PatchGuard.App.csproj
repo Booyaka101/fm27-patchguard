@@ -31,5 +31,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FM27PatchGuard.Core\FM27PatchGuard.Core.csproj" />
+    <InternalsVisibleTo Include="FM27PatchGuard.Tests" />
   </ItemGroup>
 </Project>

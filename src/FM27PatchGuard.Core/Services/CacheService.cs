@@ -24,6 +24,22 @@ public sealed class CacheService
             "Sports Interactive", "Football Manager 27", "Caches");
     }
 
+    public static string GetCachePath(GameInstallation? install)
+    {
+        if (!string.IsNullOrEmpty(install?.ProtonPrefixPath))
+        {
+            return Path.Combine(
+                install.ProtonPrefixPath,
+                "drive_c", "users", "steamuser", "AppData", "Local",
+                "Sports Interactive", "Football Manager 27", "Caches");
+        }
+
+        return GetDefaultCachePath();
+    }
+
+    public CacheInfo InspectCache(GameInstallation? install)
+        => InspectCache(GetCachePath(install));
+
     public CacheInfo InspectCache(string? cachePathOverride = null)
     {
         var path = cachePathOverride ?? GetDefaultCachePath();
@@ -55,6 +71,9 @@ public sealed class CacheService
             SizeBytes = bytes
         };
     }
+
+    public (long DeletedFiles, long FreedBytes) ClearCache(GameInstallation? install)
+        => ClearCache(GetCachePath(install));
 
     public (long DeletedFiles, long FreedBytes) ClearCache(string? cachePathOverride = null)
     {

@@ -24,6 +24,9 @@ public sealed class DiagnosticsExporter
         sb.AppendLine($"- Storefront: **{install.StorefrontLabel}**");
         sb.AppendLine($"- Version label: `{install.DetectedVersionLabel}`");
         sb.AppendLine($"- Install path: `{Sanitize(install.ResolvedPath)}`");
+        sb.AppendLine($"- User data path: `{Sanitize(install.UserDataPath)}`");
+        if (install.IsProton)
+            sb.AppendLine($"- Proton prefix: `{Sanitize(install.ProtonPrefixPath!)}`");
         sb.AppendLine($"- Writable: `{install.IsWritable}` (Locked WindowsApps: `{install.IsLockedWindowsApps}`)");
         sb.AppendLine($"- Database folders: `{string.Join(", ", install.DatabaseVersions)}`");
         sb.AppendLine();
@@ -65,7 +68,11 @@ public sealed class DiagnosticsExporter
         else
         {
             foreach (var issue in issues)
+            {
                 sb.AppendLine($"- [{issue.Severity}] **{issue.Title}** (`{issue.Code}`): {Sanitize(issue.Detail)}");
+                if (!string.IsNullOrWhiteSpace(issue.FixHint))
+                    sb.AppendLine($"  - Fix: {Sanitize(issue.FixHint)}");
+            }
         }
 
         return sb.ToString();

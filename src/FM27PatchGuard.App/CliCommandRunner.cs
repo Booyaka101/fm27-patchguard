@@ -15,15 +15,25 @@ public static class CliCommandRunner
             or "audit-graphics" or "profile" or "snapshot" or "recover" or "export-report";
     }
 
-    public static async Task<int> RunAsync(string[] args, TextWriter? output = null)
+    public static string GetCliVersion()
+        => VersionComparer.Normalize(typeof(CliCommandRunner).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
+
+    public static Task<int> RunAsync(string[] args, TextWriter? output = null)
+        => RunAsync(args, output, discoveredInstallsOverride: null, stateStoreOverride: null);
+
+    internal static async Task<int> RunAsync(
+        string[] args,
+        TextWriter? output,
+        IReadOnlyList<GameInstallation>? discoveredInstallsOverride,
+        StateStore? stateStoreOverride = null)
     {
         var outWriter = output ?? Console.Out;
         var cmd = args[0].ToLowerInvariant();
 
         if (cmd is "--help" or "-h")
         {
-            outWriter.WriteLine("""
-                FM27 PatchGuard CLI (v1.0.0)
+            outWriter.WriteLine($$"""
+                FM27 PatchGuard CLI (v{{GetCliVersion()}})
                 Usage:
                   FM27PatchGuard.App status
                   FM27PatchGuard.App db-diff
@@ -50,7 +60,7 @@ public static class CliCommandRunner
         var launcher = new GameLauncherService();
         var pluginConfig = new PluginConfigService();
         var configStudio = new BepInExConfigStudioService();
-        var stateStore = new StateStore();
+        var stateStore = stateStoreOverride ?? new StateStore();
         var profileSvc = new ProfileService(processGuard, bepInExSvc, editorSvc, stateStore);
         var saveGuard = new SaveGuardService(processGuard, stateStore);
         var dbDiffSvc = new DatabaseDiffService(processGuard);
@@ -60,7 +70,7 @@ public static class CliCommandRunner
         var installer = new ModInstallerService(processGuard, inspector, realNames, stateStore);
         var recoverySvc = new PostPatchRecoveryService(processGuard, backup, realNames, fingerprintSvc, bepInExSvc, inspector, installer, stateStore);
 
-        var installs = discovery.DiscoverAll();
+        var installs = discoveredInstallsOverride ?? discovery.DiscoverAll();
         if (installs.Count == 0)
         {
             outWriter.WriteLine("No FM27 installations discovered.");
@@ -75,7 +85,7 @@ public static class CliCommandRunner
             case "--verify-live":
             case "status":
             {
-                var cache = cacheSvc.InspectCache();
+                var cache = cacheSvc.InspectCache(install);
                 outWriter.WriteLine($"DISCOVERED {installs.Count} INSTALLATION(S):");
                 foreach (var c in installs)
                     outWriter.WriteLine($"  - [{c.StorefrontLabel}] {c.ResolvedPath} (writable={c.IsWritable}, bepinex={c.HasBepInEx})");

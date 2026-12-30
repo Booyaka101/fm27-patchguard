@@ -33,10 +33,32 @@ public sealed class ProcessGuardService
 
     private static int[] QueryRealFmProcesses()
     {
-        var procs = Process.GetProcessesByName("fm");
-        var ids = procs.Select(p => p.Id).ToArray();
-        foreach (var p in procs)
-            p.Dispose();
-        return ids;
+        var ids = new HashSet<int>();
+        foreach (var name in new[] { "fm", "fm.exe" })
+        {
+            Process[] procs;
+            try
+            {
+                procs = Process.GetProcessesByName(name);
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var p in procs)
+            {
+                try
+                {
+                    ids.Add(p.Id);
+                }
+                catch { }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+        }
+        return ids.ToArray();
     }
 }
