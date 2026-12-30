@@ -2,6 +2,25 @@
 
 All notable changes to FM27 PatchGuard are documented here.
 
+## v1.2.0 (2026-12-30)
+
+### Linux and Steam Deck (Proton) support
+- Added automatic Linux and SteamOS Steam library discovery across `~/.local/share/Steam`, `~/.steam/steam`, Flatpak Steam (`~/.var/app/com.valvesoftware.Steam/.local/share/Steam`), and `libraryfolders.vdf` (preserving POSIX paths and microSD libraries).
+- Added shared `appmanifest_*.acf` Steam AppID resolution and Proton `compatdata/<appId>/pfx` prefix detection (with primary-Steam fallback for Steam Deck microSD libraries), wiring Proton prefix paths into `UserDataPath`, `CacheService`, `CrashDoctorService` (`Player.log`), `SkinInspectorService`, `CliCommandRunner`, and `MainWindowViewModel`.
+- Updated `GameLauncherService` to launch Linux Steam/Proton installs via `xdg-open steam://rungameid/<appId>` instead of falling into macOS `open`.
+- Updated `ProcessGuardService` to detect both `fm` and `fm.exe` processes with deduplicated PIDs.
+- Ensured `ModCatalogService` consistently selects `win-x64` BepInEx 6 IL2CPP and Windows plugin archives for Proton installations.
+
+### Proton WINEDLLOVERRIDES diagnostics
+- Added `BepInExService.CheckProtonWinhttpOverride` to inspect Steam `userdata/*/config/localconfig.vdf` (`LaunchOptions` scoped to the game AppID) and Proton prefix `user.reg` (`DllOverrides`) for native `winhttp` overrides (`n,b` or `n`).
+- Emits `BEPINEX_PROTON_MISSING_OVERRIDE` with the exact copyable Steam launch option (`WINEDLLOVERRIDES="winhttp=n,b" %command%`) when BepInEx 6 IL2CPP is installed under Linux/Proton without the override.
+- Included `User data path`, `Proton prefix`, and issue fix hints in `DiagnosticsExporter` reports and CLI `status` output.
+
+### Packaging, updater, and testing
+- Added `ubuntu-latest` / `linux-x64` CI test and publish jobs plus `FM27PatchGuard-linux-x64.tar.gz` release archives with SHA-256 checksums.
+- Updated `AppUpdateService` to select `FM27PatchGuard-linux-x64.tar.gz` on Linux and read the assembly version dynamically in both `AppUpdateService` User-Agent headers and `CliCommandRunner` (`--help`).
+- Expanded the xUnit suite from 70 to 97 tests covering POSIX VDF parsing, microSD compatdata fallback, Proton cache/`Player.log` resolution, `localconfig.vdf` and `user.reg` override parsing, Linux `xdg-open` launch, Proton catalog selection, and CLI `status`.
+
 ## v1.1.0 (2026-12-22)
 
 ### UI and scrolling overhaul

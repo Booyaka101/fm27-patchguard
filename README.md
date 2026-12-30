@@ -9,7 +9,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-1-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-1-light.svg" />
-      <img alt="Release v1.1.0" src=".github/assets/btn-1-light.svg" height="34" />
+      <img alt="Release v1.2.0" src=".github/assets/btn-1-light.svg" height="34" />
     </picture>
   </a>
   &nbsp;
@@ -33,7 +33,7 @@
 <p align="center">
   <a href="https://github.com/Booyaka101/fm27-patchguard/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Booyaka101/fm27-patchguard?style=flat-square&amp;label=release&amp;labelColor=181816&amp;color=c24d2c" /></a>
   <a href="https://github.com/Booyaka101/fm27-patchguard/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/Booyaka101/fm27-patchguard/ci.yml?branch=main&amp;style=flat-square&amp;label=ci&amp;labelColor=181816&amp;color=1f6f4a" /></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platform-win--x64%20%7C%20osx--arm64-5c5a54?style=flat-square&amp;labelColor=181816" />
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-win--x64%20%7C%20osx--arm64%20%7C%20linux--x64-5c5a54?style=flat-square&amp;labelColor=181816" />
   <img alt="Runtime" src="https://img.shields.io/badge/runtime-.NET%208%20%7C%20Avalonia%2011-5c5a54?style=flat-square&amp;labelColor=181816" />
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Booyaka101/fm27-patchguard?style=flat-square&amp;label=license&amp;labelColor=181816&amp;color=5c5a54" /></a>
 </p>
@@ -47,7 +47,7 @@
   <a href="#cli-and-reference">CLI &amp; Reference</a>
 </p>
 
-Cross-platform mod manager, patch drift guard, crash bisector, and diagnostic tool for Football Manager 27 (Windows and macOS, built with .NET 8 and Avalonia UI 11).
+Cross-platform mod manager, patch drift guard, crash bisector, and diagnostic tool for Football Manager 27 (Windows, macOS, and Linux / Steam Deck via Proton, built with .NET 8 and Avalonia UI 11).
 
 FM27 updates routinely wipe licensing fixes, restore bundled portrait archives, and silently break mismatched BepInEx plugins. PatchGuard fingerprints your game build, backs up vanilla files with SHA-256 manifests, detects installed mods and graphics packs accurately, isolates mystery crashes, protects career saves (local and Xbox Game Pass cloud), and exports sanitized support bundles.
 
@@ -82,7 +82,7 @@ FM27 updates routinely wipe licensing fixes, restore bundled portrait archives, 
 
 ## Download
 
-Latest release: **v1.1.0**. Browse all versions on [Releases](https://github.com/Booyaka101/fm27-patchguard/releases).
+Latest release: **v1.2.0**. Browse all versions on [Releases](https://github.com/Booyaka101/fm27-patchguard/releases).
 
 | Platform | File | Notes |
 | --- | --- | --- |
@@ -90,6 +90,7 @@ Latest release: **v1.1.0**. Browse all versions on [Releases](https://github.com
 | Windows (x64) | [FM27PatchGuard-win-x64.zip](https://github.com/Booyaka101/fm27-patchguard/releases/latest/download/FM27PatchGuard-win-x64.zip) | Portable single-file build |
 | macOS (Apple Silicon) | [FM27PatchGuard-osx-arm64.dmg](https://github.com/Booyaka101/fm27-patchguard/releases/latest/download/FM27PatchGuard-osx-arm64.dmg) | App bundle DMG |
 | macOS (Apple Silicon) | [FM27PatchGuard-osx-arm64.tar.gz](https://github.com/Booyaka101/fm27-patchguard/releases/latest/download/FM27PatchGuard-osx-arm64.tar.gz) | Portable single-file build |
+| Linux / Steam Deck (x64) | [FM27PatchGuard-linux-x64.tar.gz](https://github.com/Booyaka101/fm27-patchguard/releases/latest/download/FM27PatchGuard-linux-x64.tar.gz) | Portable single-file build (Proton aware) |
 | Checksums | [SHA256SUMS.txt](https://github.com/Booyaka101/fm27-patchguard/releases/latest/download/SHA256SUMS.txt) | SHA-256 verification |
 
 <picture>
@@ -130,7 +131,7 @@ FM27PatchGuard.App recover --disable-unverified
   <img alt="FM27 PatchGuard architecture pipeline" src=".github/assets/pipeline-light.svg" width="100%" />
 </picture>
 
-PatchGuard runs as a single .NET 8 solution (`FM27PatchGuard.Core` with 32 services, `FM27PatchGuard.App` Avalonia desktop workbench and headless CLI, and `FM27PatchGuard.Tests` with 70 unit tests across 24 files).
+PatchGuard runs as a single .NET 8 solution (`FM27PatchGuard.Core` with 32 services, `FM27PatchGuard.App` Avalonia desktop workbench and headless CLI, and `FM27PatchGuard.Tests` with 97 unit tests across 25 files).
 
 ```diff
 # Patch drift and non-destructive licensing toggle (illustrative db-diff workflow)
@@ -158,6 +159,7 @@ PatchGuard runs as a single .NET 8 solution (`FM27PatchGuard.Core` with 32 servi
 - **Save-File Snapshot Guard, Xbox Game Pass Saves & Profile Binding**: Scans both local `<UserDataPath>\games\*.fm` files and Xbox Game Pass WGS cloud save containers, binds named Mod Profiles to specific saves, launches with that profile applied, exports Xbox cloud saves to local `.fm` files, and manages SHA-256 verified snapshots.
 - **Smart Plugin Log Triage & 1-Click Quick Fixes**: Filters benign startup/profiler warnings, translates self-isolated UI widget errors into plain English, lets you view logs for any plugin from `LogOutput.log` or sidecar logs, and puts 1-click fixes (`Disable Plugin`, `Remove version.dll`, `Fix Nesting`, `Dismiss`, `Open Recovery`) right on the Overview screen.
 - **Graphics Conflict Auditor & Power Tools**: Detects multi-pack UID overrides (side-by-side thumbnails) and missing PNG references with one-click broken mapping pruning (`.bak` backup created first), plus double-nested pack un-nesting, `config.xml` generator, UID lookup, and guarded old-FM `graphics` cleanup.
+- **Linux & Steam Deck (Proton) Support**: Auto-discovers native, Flatpak, and microSD Steam libraries via `libraryfolders.vdf` and `appmanifest_*.acf`, resolves Proton `compatdata/<appId>/pfx` paths for `UserData`, `Caches`, and `Player.log`, checks Steam `localconfig.vdf` and prefix `user.reg` for the required `WINEDLLOVERRIDES="winhttp=n,b" %command%` override, and launches via `xdg-open steam://rungameid/<appId>`.
 - **Watchers, System Tray & Headless CLI**: Optional Downloads watcher, background patch watcher, close-to-system-tray mode (`--minimized`), and full CLI commands (`status`, `db-diff`, `audit-graphics`, `profile list|switch`, `snapshot list|create`, `recover`, `export-report`).
 
 <picture>
@@ -209,7 +211,7 @@ FM27PatchGuard.App --help
 - Windows installer: Inno Setup script ([FM27PatchGuard.iss](packaging/windows/FM27PatchGuard.iss))
 - macOS package: `.app` / `.dmg` packager ([create-dmg.sh](packaging/macos/create-dmg.sh))
 - WinGet manifest: [Booyaka101.FM27PatchGuard.yaml](packaging/winget/Booyaka101.FM27PatchGuard.yaml)
-- CI and releases: [ci.yml](.github/workflows/ci.yml) tests and publishes `win-x64` and `osx-arm64`; [release.yml](.github/workflows/release.yml) packages installers, archives, and `SHA256SUMS.txt` on `v*` tags.
+- CI and releases: [ci.yml](.github/workflows/ci.yml) tests and publishes `win-x64`, `osx-arm64`, and `linux-x64`; [release.yml](.github/workflows/release.yml) packages installers, archives, and `SHA256SUMS.txt` on `v*` tags.
 
 </details>
 
