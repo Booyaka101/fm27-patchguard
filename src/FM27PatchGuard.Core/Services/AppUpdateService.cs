@@ -99,7 +99,10 @@ public sealed class AppUpdateService
         var dir = stagingDir ?? Path.Combine(FileOperations.GetDefaultAppDataDir(), "updates");
         Directory.CreateDirectory(dir);
 
-        var fileName = string.IsNullOrWhiteSpace(info.AssetFileName) ? "FM27PatchGuard-update.zip" : info.AssetFileName;
+        var rawName = string.IsNullOrWhiteSpace(info.AssetFileName) ? "FM27PatchGuard-update.zip" : info.AssetFileName;
+        var fileName = Path.GetFileName(rawName);
+        if (string.IsNullOrWhiteSpace(fileName) || fileName != rawName || fileName is "." or "..")
+            throw new InvalidDataException($"Invalid update asset filename: {rawName}");
         var dest = Path.Combine(dir, fileName);
         var temp = $"{dest}.{Guid.NewGuid():N}.part";
 

@@ -170,6 +170,9 @@ public sealed class WatchersAndUpdateTests : IDisposable
         var dirAllowed = Path.Combine(_tempRoot, "upd-allowed");
         var staged = await svc.DownloadAndStageUpdateAsync(noChecksum, stagingDir: dirAllowed, requireChecksum: false);
         Assert.True(File.Exists(staged));
+
+        var badName = noChecksum with { AssetFileName = "../evil.tar.gz" };
+        await Assert.ThrowsAsync<InvalidDataException>(() => svc.DownloadAndStageUpdateAsync(badName, stagingDir: Path.Combine(_tempRoot, "upd-badname"), requireChecksum: false));
     }
 
     [Fact]
