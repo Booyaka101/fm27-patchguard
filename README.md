@@ -9,7 +9,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-1-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-1-light.svg" />
-      <img alt="Release v1.2.0" src=".github/assets/btn-1-light.svg" height="34" />
+      <img alt="Release v1.3.0" src=".github/assets/btn-1-light.svg" height="34" />
     </picture>
   </a>
   &nbsp;
@@ -82,7 +82,7 @@ FM27 updates routinely wipe licensing fixes, restore bundled portrait archives, 
 
 ## Download
 
-Latest release: **v1.2.0**. Browse all versions on [Releases](https://github.com/Booyaka101/fm27-patchguard/releases).
+Latest release: **v1.3.0**. Browse all versions on [Releases](https://github.com/Booyaka101/fm27-patchguard/releases).
 
 | Platform | File | Notes |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ FM27PatchGuard.App recover --disable-unverified
   <img alt="FM27 PatchGuard architecture pipeline" src=".github/assets/pipeline-light.svg" width="100%" />
 </picture>
 
-PatchGuard runs as a single .NET 8 solution (`FM27PatchGuard.Core` with 32 services, `FM27PatchGuard.App` Avalonia desktop workbench and headless CLI, and `FM27PatchGuard.Tests` with 97 unit tests across 25 files).
+PatchGuard runs as a single .NET 8 solution (`FM27PatchGuard.Core` with 32 services, `FM27PatchGuard.App` Avalonia desktop workbench and headless CLI, and `FM27PatchGuard.Tests` with 108 unit tests across 25 files).
 
 ```diff
 # Patch drift and non-destructive licensing toggle (illustrative db-diff workflow)

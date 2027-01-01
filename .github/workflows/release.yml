@@ -53,7 +53,10 @@ jobs:
         run: |
           Compress-Archive -Path "publish/win-x64/*" -DestinationPath "FM27PatchGuard-win-x64.zip" -Force
           $ver = "${{ github.ref_name }}".TrimStart('v')
-          if (-not $ver -or $ver -eq "main") { $ver = "1.0.0" }
+          if (-not $ver -or $ver -notmatch '^\d+\.\d+\.\d+') {
+            [xml]$appCsproj = Get-Content "src/FM27PatchGuard.App/FM27PatchGuard.App.csproj"
+            $ver = ($appCsproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+          }
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
           if (-not $iscc) {
             choco install innosetup -y --no-progress
@@ -68,7 +71,9 @@ jobs:
         run: |
           tar -czf "FM27PatchGuard-osx-arm64.tar.gz" -C publish/osx-arm64 .
           VER="${GITHUB_REF_NAME#v}"
-          if [[ -z "$VER" || "$VER" == "main" ]]; then VER="1.0.0"; fi
+          if [[ -z "$VER" || ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            VER="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/FM27PatchGuard.App/FM27PatchGuard.App.csproj | head -n 1)"
+          fi
           chmod +x packaging/macos/create-dmg.sh
           ./packaging/macos/create-dmg.sh "$VER" publish/osx-arm64 FM27PatchGuard-osx-arm64.dmg
 
