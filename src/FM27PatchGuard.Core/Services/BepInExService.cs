@@ -112,7 +112,7 @@ public sealed partial class BepInExService
                 Severity = IssueSeverity.Warning,
                 Code = "BEPINEX_MISSING_DOORSTOP_CFG",
                 Title = "Missing doorstop_config.ini",
-                Detail = "BepInEx\u005ccore is present, but doorstop_config.ini is missing from the game root so plugins will not load.",
+                Detail = $"{Path.Combine("BepInEx", "core")} is present, but doorstop_config.ini is missing from the game root so plugins will not load.",
                 FixHint = "Restore doorstop_config.ini from your BepInEx 6 IL2CPP zip."
             });
         }
@@ -145,7 +145,7 @@ public sealed partial class BepInExService
                 Severity = IssueSeverity.Warning,
                 Code = "BEPINEX_ORPHAN_PLUGINS",
                 Title = "Plugins found without BepInEx loader installed",
-                Detail = $"Found {plugins.Count} item(s) in BepInEx\\plugins, but BepInEx 6 (Unity.IL2CPP) core files are missing.",
+                Detail = $"Found {plugins.Count} item(s) in {Path.Combine("BepInEx", "plugins")}, but BepInEx 6 (Unity.IL2CPP) core files are missing.",
                 FixHint = "Install BepInEx 6 (Unity.IL2CPP win-x64/osx-arm64) into the game root so plugins can load."
             });
         }

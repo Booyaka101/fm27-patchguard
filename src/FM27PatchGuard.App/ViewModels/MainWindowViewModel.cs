@@ -693,17 +693,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         try
         {
             var staged = await _appUpdateService.DownloadAndStageUpdateAsync(_pendingAppUpdate);
-            if (OperatingSystem.IsWindows())
-            {
-                var psi = AppUpdateService.BuildWindowsApplyStartInfo(staged, AppContext.BaseDirectory, Environment.ProcessId);
-                Process.Start(psi);
+            var psi = AppUpdateService.BuildApplyStartInfo(staged, AppContext.BaseDirectory, Environment.ProcessId);
+            Process.Start(psi);
+            if (AppUpdateService.ShouldExitAfterLaunchingUpdate(staged))
                 Environment.Exit(0);
-            }
             else
-            {
-                Process.Start(new ProcessStartInfo { FileName = staged, UseShellExecute = true });
-                StatusMessage = $"Downloaded update to {staged}.";
-            }
+                StatusMessage = $"Opened update package: {Path.GetFileName(staged)}.";
         }
         catch (Exception ex)
         {

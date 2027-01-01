@@ -88,8 +88,12 @@ public sealed class DatabaseDiffService
         _processGuard.EnsureGameNotRunning();
 
         var full = Path.GetFullPath(filePath);
-        var dbRoot = Path.GetFullPath(install.DbRootPath);
-        if (!full.StartsWith(dbRoot, StringComparison.OrdinalIgnoreCase))
+        var trimmedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(install.DbRootPath));
+        var dbRoot = Path.EndsInDirectorySeparator(trimmedRoot)
+            ? trimmedRoot
+            : trimmedRoot + Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (!full.StartsWith(dbRoot, comparison))
             throw new InvalidOperationException($"Refusing to modify file outside database root: {full}");
 
         if (!File.Exists(full))

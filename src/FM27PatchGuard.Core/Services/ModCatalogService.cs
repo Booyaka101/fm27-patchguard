@@ -99,9 +99,12 @@ public sealed partial class ModCatalogService
         return results;
     }
 
-    public static CatalogDeliveryKind ResolveEffectiveDelivery(CatalogModEntry entry)
+    public static CatalogDeliveryKind ResolveEffectiveDelivery(CatalogModEntry entry, bool isProton = false)
+        => ResolveEffectiveDelivery(entry, isProton, OperatingSystem.IsMacOS());
+
+    internal static CatalogDeliveryKind ResolveEffectiveDelivery(CatalogModEntry entry, bool isProton, bool isMacOS)
     {
-        if (OperatingSystem.IsMacOS() && entry.MacDeliveryManagedOverride)
+        if (isMacOS && !isProton && entry.MacDeliveryManagedOverride)
             return CatalogDeliveryKind.ManagedArchive;
         return entry.DeliveryKind;
     }
@@ -182,7 +185,7 @@ public sealed partial class ModCatalogService
             throw;
         }
 
-        if (ResolveEffectiveDelivery(status.Entry) != CatalogDeliveryKind.ManagedArchive)
+        if (ResolveEffectiveDelivery(status.Entry, install.IsProton) != CatalogDeliveryKind.ManagedArchive)
         {
             progress?.Report(new DownloadProgress(100, 100, 100, $"Downloaded {safeFileName}"));
             return (finalPath, null);

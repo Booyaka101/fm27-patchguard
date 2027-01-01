@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using FM27PatchGuard.Core.Models;
 
 namespace FM27PatchGuard.Core.Services;
@@ -266,7 +267,7 @@ public sealed class SaveGuardService
 
         try
         {
-            return FileOperations.ReadJsonAsync<List<SaveSnapshotRecord>>(path).GetAwaiter().GetResult() ?? [];
+            return JsonSerializer.Deserialize<List<SaveSnapshotRecord>>(File.ReadAllText(path), FileOperations.JsonOptions) ?? [];
         }
         catch
         {

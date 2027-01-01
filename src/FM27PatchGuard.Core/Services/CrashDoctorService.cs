@@ -154,6 +154,9 @@ public sealed class CrashDoctorService
             var lines = ReadTailSafe(plugin.PluginLogPath!);
             foreach (var line in lines)
             {
+                if (BepInExService.IsBenignLogLine(line))
+                    continue;
+
                 if (ContainsAny(line, CrashMarkers) || ContainsAny(line, ErrorMarkers))
                 {
                     UpsertSuspect(suspects, new CrashSuspect

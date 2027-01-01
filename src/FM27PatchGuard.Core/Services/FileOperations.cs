@@ -10,7 +10,7 @@ public static class FileOperations
     private const FileAttributes RecallOnDataAccess = (FileAttributes)0x00400000;
     private const int MaxJunctionHops = 8;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true

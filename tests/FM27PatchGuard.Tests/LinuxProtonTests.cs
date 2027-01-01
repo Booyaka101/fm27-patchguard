@@ -404,6 +404,31 @@ public sealed class LinuxProtonTests
         Assert.Equal("FM27EngineTuner-v2.3.3-win64.zip", tuner.Release.FileName);
     }
 
+    [Theory]
+    [InlineData(false, true, CatalogDeliveryKind.ManagedArchive)]
+    [InlineData(true, true, CatalogDeliveryKind.ExternalInstaller)]
+    [InlineData(false, false, CatalogDeliveryKind.ExternalInstaller)]
+    [InlineData(true, false, CatalogDeliveryKind.ExternalInstaller)]
+    public void ModCatalogService_ResolveEffectiveDelivery_HonorsProtonOverride(
+        bool isProton,
+        bool isMacOS,
+        CatalogDeliveryKind expected)
+    {
+        var entry = new CatalogModEntry
+        {
+            Id = "sample-mod",
+            Name = "Sample Mod",
+            Author = "test",
+            Category = "Plugin",
+            Description = "test",
+            SourceKind = CatalogSourceKind.DirectUrl,
+            DeliveryKind = CatalogDeliveryKind.ExternalInstaller,
+            MacDeliveryManagedOverride = true
+        };
+
+        Assert.Equal(expected, ModCatalogService.ResolveEffectiveDelivery(entry, isProton, isMacOS));
+    }
+
     [Fact]
     public void AppUpdateService_PicksLinuxTarGzAndUsesDynamicAssemblyVersionInUserAgent()
     {

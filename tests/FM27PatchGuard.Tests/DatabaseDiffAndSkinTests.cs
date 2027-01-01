@@ -56,6 +56,36 @@ public sealed class DatabaseDiffAndSkinTests : IDisposable
     }
 
     [Fact]
+    public void ToggleDbFileDisabled_RejectsSiblingPrefixDirectory()
+    {
+        var game = Path.Combine(_tempRoot, "game");
+        var dbRoot = Path.Combine(game, "shared", "data", "database", "db");
+        var siblingDir = Path.Combine(game, "shared", "data", "database", "db_backup");
+        Directory.CreateDirectory(dbRoot);
+        Directory.CreateDirectory(siblingDir);
+
+        var siblingFile = Path.Combine(siblingDir, "test.lnc");
+        File.WriteAllText(siblingFile, "untouchable");
+
+        var install = new GameInstallation
+        {
+            Storefront = Storefront.Steam,
+            DisplayPath = game,
+            ResolvedPath = game,
+            UserDataPath = Path.Combine(_tempRoot, "user"),
+            IsWritable = true,
+            IsLockedWindowsApps = false,
+            DatabaseVersions = ["2700"],
+            HasBepInEx = false
+        };
+
+        var diffSvc = new DatabaseDiffService(new ProcessGuardService(() => []));
+        Assert.Throws<InvalidOperationException>(() => diffSvc.ToggleDbFileDisabled(install, siblingFile));
+        Assert.Throws<InvalidOperationException>(() => diffSvc.ToggleDbFileDisabled(install, dbRoot));
+        Assert.True(File.Exists(siblingFile));
+    }
+
+    [Fact]
     public void SkinInspector_And_SingleAssetOverride_WorkCleanly()
     {
         var game = Path.Combine(_tempRoot, "game");

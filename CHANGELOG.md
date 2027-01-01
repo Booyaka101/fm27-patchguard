@@ -2,6 +2,23 @@
 
 All notable changes to FM27 PatchGuard are documented here.
 
+## v1.3.0 (2027-01-01)
+
+### Self-updater security and cross-platform apply
+- Changed `AppUpdateService.DownloadAndStageUpdateAsync` to fail closed (throwing `InvalidDataException` and removing any `.part` file) when `SHA256SUMS.txt` fetch fails, omits the asset entry, or when no checksum is provided and `requireChecksum` is true (default).
+- Rejected asset filenames containing path separators or traversal segments before staging updates.
+- Added `AppUpdateService.BuildUnixApplyStartInfo` with single-quote POSIX shell escaping, `tar -tzf` entry traversal validation (rejecting leading `/` and `..` segments), `tar -xzf` extraction, `chmod +x`, detached relaunch, and trap-based temp script cleanup for Linux and macOS `.tar.gz` archives, plus non-destructive `open` handling for macOS `.dmg` installers.
+- Added `BuildApplyStartInfo` and `ShouldExitAfterLaunchingUpdate` and wired them into `MainWindowViewModel.InstallAppUpdateAsync`.
+
+### Bug fixes and packaging hygiene
+- Updated `CrashDoctorService` sidecar plugin log scanning to skip `BepInExService.IsBenignLogLine(line)` so benign profiler and updater migration lines no longer trigger crash alerts.
+- Fixed `DatabaseDiffService.ToggleDbFileDisabled` to enforce a trailing directory-separator boundary (using `StringComparison.Ordinal` on Linux and `OrdinalIgnoreCase` on Windows/macOS), rejecting sibling-prefix paths such as `db_backup/`.
+- Added `isProton` to `ModCatalogService.ResolveEffectiveDelivery` and passed `install.IsProton` so Proton installations on macOS never apply macOS overrides.
+- Removed `.GetAwaiter().GetResult()` in `SaveGuardService.LoadManifestSync` by reading `snapshots.json` synchronously with `File.ReadAllText` and shared `FileOperations.JsonOptions`.
+- Replaced hardcoded Windows backslashes in `BepInExService` diagnostic messages with `Path.Combine`.
+- Updated `.github/workflows/release.yml` so `workflow_dispatch` reads `<Version>` from `FM27PatchGuard.App.csproj` instead of falling back to `1.0.0`, and synced `FM27PatchGuard.Tests.csproj` and the WinGet manifest version/URL to `1.3.0`.
+- Expanded the xUnit suite from 97 to 108 tests covering fail-closed checksum verification, Unix apply script generation, traversal rejection, benign sidecar logs, DB sibling-prefix rejection, Proton delivery resolution, corrupt save manifest handling, and cross-platform diagnostic separators.
+
 ## v1.2.0 (2026-12-30)
 
 ### Linux and Steam Deck (Proton) support
