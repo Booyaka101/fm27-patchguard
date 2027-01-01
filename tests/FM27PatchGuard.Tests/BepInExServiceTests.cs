@@ -96,6 +96,20 @@ public sealed class BepInExServiceTests
         var status = svc.Inspect(MakeInstall(dir));
 
         Assert.Equal(BepInExKind.NotInstalled, status.Kind);
-        Assert.Contains(status.Issues, i => i.Code == "BEPINEX_ORPHAN_PLUGINS");
+        var orphan = Assert.Single(status.Issues, i => i.Code == "BEPINEX_ORPHAN_PLUGINS");
+        Assert.Contains(Path.Combine("BepInEx", "plugins"), orphan.Detail);
+    }
+
+    [Fact]
+    public void MissingDoorstopMessageUsesPlatformDirectorySeparator()
+    {
+        using var dir = new TempDir();
+        dir.CreateFile(@"BepInEx\core\BepInEx.Unity.IL2CPP.dll");
+
+        var svc = new BepInExService(new ProcessGuardService());
+        var status = svc.Inspect(MakeInstall(dir));
+
+        var missing = Assert.Single(status.Issues, i => i.Code == "BEPINEX_MISSING_DOORSTOP_CFG");
+        Assert.Contains(Path.Combine("BepInEx", "core"), missing.Detail);
     }
 }

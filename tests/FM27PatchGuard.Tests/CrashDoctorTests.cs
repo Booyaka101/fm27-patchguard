@@ -118,6 +118,74 @@ public sealed class CrashDoctorTests : IDisposable
         Assert.Empty(report.Suspects);
     }
 
+    [Fact]
+    public void Analyze_IgnoresBenignLinesInPluginSidecarLog()
+    {
+        var game = Path.Combine(_tempRoot, "game");
+        var user = Path.Combine(_tempRoot, "user");
+        var pluginLog = Path.Combine(game, "BepInEx", "plugins", "HeffemSkin", "heffem.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(pluginLog)!);
+        File.WriteAllText(pluginLog, """
+            [Error  :HeffemSkin] Perf : frame build took 18ms
+            [ERROR] updater migration: NoUpdater
+            """);
+
+        var install = new GameInstallation
+        {
+            Storefront = Storefront.Steam,
+            DisplayPath = game,
+            ResolvedPath = game,
+            UserDataPath = user,
+            IsWritable = true,
+            IsLockedWindowsApps = false,
+            DatabaseVersions = ["2700"],
+            HasBepInEx = true
+        };
+
+        var bepStatus = new BepInExStatus
+        {
+            Kind = BepInExKind.BepInEx6Il2Cpp,
+            HasWinhttpDll = true,
+            HasVersionDll = false,
+            HasDoorstopConfig = true,
+            LogOutputPath = Path.Combine(game, "BepInEx", "LogOutput.log"),
+            HasLogOutput = false,
+            Plugins =
+            [
+                new PluginInfo
+                {
+                    Name = "HeffemSkin",
+                    FullPath = Path.GetDirectoryName(pluginLog)!,
+                    IsEnabled = true,
+                    IsSingleDll = false,
+                    PluginLogPath = pluginLog
+                }
+            ],
+            Issues = []
+        };
+
+        var doctor = new CrashDoctorService();
+        var healthy = doctor.Analyze(
+            install,
+            bepStatus,
+            playerLogPathOverride: Path.Combine(_tempRoot, "missing-player.log"),
+            crashDumpsDirOverride: Path.Combine(_tempRoot, "missing-dumps"));
+
+        Assert.Equal(CrashSeverity.Healthy, healthy.Severity);
+        Assert.Empty(healthy.Suspects);
+
+        File.AppendAllText(pluginLog, "\n[ERROR] MissingMethodException in skin loader\n");
+        var failing = doctor.Analyze(
+            install,
+            bepStatus,
+            playerLogPathOverride: Path.Combine(_tempRoot, "missing-player.log"),
+            crashDumpsDirOverride: Path.Combine(_tempRoot, "missing-dumps"));
+
+        Assert.Equal(CrashSeverity.CrashDetected, failing.Severity);
+        var suspect = Assert.Single(failing.Suspects);
+        Assert.Equal("HeffemSkin", suspect.PluginName);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))

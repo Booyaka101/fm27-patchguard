@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using FM27PatchGuard.Core.Models;
 
@@ -89,7 +90,8 @@ public sealed class AppUpdateService
         AppUpdateInfo info,
         IProgress<DownloadProgress>? progress = null,
         string? stagingDir = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool requireChecksum = true)
     {
         if (string.IsNullOrWhiteSpace(info.DownloadUrl))
             throw new InvalidOperationException("No downloadable release asset was found for this platform.");
@@ -128,9 +130,21 @@ public sealed class AppUpdateService
             }
 
             sha256 = Convert.ToHexString(hasher.GetHashAndReset());
-            var expected = info.ExpectedSha256 ?? await FetchChecksumForAssetAsync(_http, info.ChecksumsUrl, fileName, ct).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(expected) && !string.Equals(sha256, expected.Trim(), StringComparison.OrdinalIgnoreCase))
+            var expected = !string.IsNullOrWhiteSpace(info.ExpectedSha256)
+                ? info.ExpectedSha256.Trim()
+                : !string.IsNullOrWhiteSpace(info.ChecksumsUrl)
+                    ? await FetchChecksumForAssetAsync(_http, info.ChecksumsUrl, fileName, ct).ConfigureAwait(false)
+                    : null;
+
+            if (string.IsNullOrWhiteSpace(expected))
+            {
+                if (requireChecksum)
+                    throw new InvalidDataException($"Missing SHA-256 checksum for {fileName}. Refusing to stage an unverified update.");
+            }
+            else if (!string.Equals(sha256, expected, StringComparison.OrdinalIgnoreCase))
+            {
                 throw new InvalidDataException($"Update checksum mismatch for {fileName}. Expected {expected}, got {sha256}.");
+            }
 
             File.Move(temp, dest, overwrite: true);
         }
@@ -143,6 +157,17 @@ public sealed class AppUpdateService
         progress?.Report(new DownloadProgress(100, 100, 100, $"Update ready: {fileName}"));
         return dest;
     }
+
+    public static ProcessStartInfo BuildApplyStartInfo(string downloadedPath, string currentAppDir, int currentPid)
+        => BuildApplyStartInfo(downloadedPath, currentAppDir, currentPid, OperatingSystem.IsWindows());
+
+    internal static ProcessStartInfo BuildApplyStartInfo(string downloadedPath, string currentAppDir, int currentPid, bool isWindows)
+        => isWindows
+            ? BuildWindowsApplyStartInfo(downloadedPath, currentAppDir, currentPid)
+            : BuildUnixApplyStartInfo(downloadedPath, currentAppDir, currentPid);
+
+    public static bool ShouldExitAfterLaunchingUpdate(string downloadedPath)
+        => !downloadedPath.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase);
 
     public static ProcessStartInfo BuildWindowsApplyStartInfo(string downloadedPath, string currentAppDir, int currentPid)
     {
@@ -177,24 +202,94 @@ public sealed class AppUpdateService
         };
     }
 
+    public static ProcessStartInfo BuildUnixApplyStartInfo(string downloadedPath, string currentAppDir, int currentPid)
+    {
+        if (downloadedPath.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase))
+        {
+            var openPsi = new ProcessStartInfo
+            {
+                FileName = "open",
+                UseShellExecute = false
+            };
+            openPsi.ArgumentList.Add(downloadedPath);
+            return openPsi;
+        }
+
+        if (!downloadedPath.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException($"Unsupported Unix update package: {Path.GetFileName(downloadedPath)}");
+
+        var scriptPath = Path.Combine(Path.GetTempPath(), $"fm27-patchguard-apply-{Guid.NewGuid():N}.sh");
+        var normalizedAppDir = currentAppDir.Length > 1 ? currentAppDir.TrimEnd('/') : currentAppDir;
+        var script = $$"""
+            #!/bin/sh
+            set -eu
+            PID={{currentPid}}
+            ARCHIVE={{EscapePosixSingleQuoted(downloadedPath)}}
+            DEST={{EscapePosixSingleQuoted(normalizedAppDir)}}
+            SELF={{EscapePosixSingleQuoted(scriptPath)}}
+            LIST_FILE="$(mktemp)"
+            trap 'rm -f -- "$SELF" "$LIST_FILE"' EXIT
+            if [ "$PID" -gt 0 ]; then
+              while kill -0 "$PID" 2>/dev/null; do
+                sleep 0.25 2>/dev/null || sleep 1
+              done
+            fi
+            tar -tzf "$ARCHIVE" > "$LIST_FILE"
+            while IFS= read -r entry || [ -n "$entry" ]; do
+              case "$entry" in
+                /*|..|../*|*/../*|*/..)
+                  echo "Refusing unsafe archive entry: $entry" >&2
+                  exit 1
+                  ;;
+              esac
+            done < "$LIST_FILE"
+            mkdir -p -- "$DEST"
+            tar -xzf "$ARCHIVE" -C "$DEST"
+            chmod +x -- "$DEST/FM27PatchGuard.App"
+            nohup "$DEST/FM27PatchGuard.App" >/dev/null 2>&1 &
+            """.Replace("\r\n", "\n") + "\n";
+
+        File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = "/bin/sh",
+            UseShellExecute = false
+        };
+        psi.ArgumentList.Add(scriptPath);
+        return psi;
+    }
+
+    internal static string EscapePosixSingleQuoted(string value)
+        => "'" + value.Replace("'", "'\\''") + "'";
+
     internal static async Task<string?> FetchChecksumForAssetAsync(HttpClient http, string? checksumsUrl, string assetName, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(checksumsUrl))
             return null;
 
+        string text;
         try
         {
-            var text = await http.GetStringAsync(checksumsUrl, ct).ConfigureAwait(false);
-            foreach (var raw in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                var parts = raw.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length >= 2 && parts[^1].TrimStart('*').Equals(assetName, StringComparison.OrdinalIgnoreCase))
-                    return parts[0];
-            }
+            text = await http.GetStringAsync(checksumsUrl, ct).ConfigureAwait(false);
         }
-        catch { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidDataException($"Failed to fetch SHA-256 checksum manifest for {assetName}: {ex.Message}", ex);
+        }
 
-        return null;
+        foreach (var raw in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = raw.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2 && parts[^1].TrimStart('*').Equals(assetName, StringComparison.OrdinalIgnoreCase))
+                return parts[0].Trim();
+        }
+
+        throw new InvalidDataException($"SHA-256 checksum entry for {assetName} was not found in {checksumsUrl}.");
     }
 
     private static (string? DownloadUrl, string? AssetName, string? ChecksumsUrl) PickReleaseAssets(JsonElement root)

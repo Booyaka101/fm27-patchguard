@@ -64,6 +64,11 @@ public sealed class SaveGuardTests : IDisposable
 
         await service.DeleteSnapshotAsync(install, snap, snapsRoot);
         Assert.Empty(service.ListSnapshots(install, "United.fm", snapsRoot));
+
+        var manifestDir = service.GetSnapshotsDirectory(install, snapsRoot);
+        Directory.CreateDirectory(manifestDir);
+        File.WriteAllText(Path.Combine(manifestDir, "snapshots.json"), "{ not valid json");
+        Assert.Empty(service.ListSnapshots(install, "United.fm", snapsRoot));
     }
 
     public void Dispose()
