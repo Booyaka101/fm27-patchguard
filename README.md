@@ -43,7 +43,7 @@
   <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;&middot;&nbsp;
   <a href="#features">Features</a> &nbsp;&middot;&nbsp;
-  <a href="#telemetry">Telemetry</a> &nbsp;&middot;&nbsp;
+  <a href="#catalog-stats">Catalog Stats</a> &nbsp;&middot;&nbsp;
   <a href="#cli-and-reference">CLI &amp; Reference</a>
 </p>
 
@@ -168,12 +168,12 @@ PatchGuard runs as a single .NET 8 solution (`FM27PatchGuard.Core` with 32 servi
   <img alt="" src=".github/assets/divider-light.svg" width="100%" />
 </picture>
 
-## Telemetry
+## Catalog Stats
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/metrics-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset=".github/assets/metrics-light.svg" />
-  <img alt="FM27 PatchGuard catalog breakdown telemetry" src=".github/assets/metrics-light.svg" width="100%" />
+  <img alt="FM27 PatchGuard catalog breakdown" src=".github/assets/metrics-light.svg" width="100%" />
 </picture>
 
 <picture>
@@ -239,4 +239,4 @@ FM27PatchGuard.App --help
 
 ## License
 
-[MIT License](LICENSE). Copyright (c) 2026 Christo Bosch.
+[MIT License](LICENSE). Copyright (c) 2026 Christo Bosch. [Privacy Policy](PRIVACY.md).

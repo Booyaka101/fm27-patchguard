@@ -3,6 +3,7 @@ PackageVersion: 1.0.0
 PackageLocale: en-US
 Publisher: Christo Bosch
 PublisherUrl: https://github.com/Booyaka101/fm27-patchguard
+PrivacyUrl: https://github.com/Booyaka101/fm27-patchguard/blob/main/PRIVACY.md
 PackageName: FM27 PatchGuard
 PackageUrl: https://github.com/Booyaka101/fm27-patchguard
 License: MIT
